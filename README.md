@@ -139,7 +139,7 @@ Instead of patching workflow renames, a simple script renames all non-dimhouse w
 
 Instead of patching the upstream Dockerfile, `ci/Dockerfile.ethpandaops` is copied over the upstream Dockerfile during apply.
 
-A ref that needs a different image has its own `ci/Dockerfile.<ref>`, which is used instead. `ci/Dockerfile.pq-devnet-0` builds with the devnet's Rust toolchain and features and adds the `leanvm-sidecar` prover and the `lighthouse-pq-bn` wrapper, since PQ Lighthouse needs `--pq-prover-socket`. Run the beacon node there as `lighthouse-pq-bn <beacon_node flags>` (`LEANVM_THREADS` sets the prover's threads).
+A ref that needs a different image has its own `ci/Dockerfile.<ref>`, which is used instead. `ci/Dockerfile.pq-devnet-0` builds with the devnet's Rust toolchain and features and adds the `leanvm-sidecar` prover and the `lighthouse-pq-bn` wrapper, since PQ Lighthouse needs `--pq-prover-socket`. Run the beacon node there as `lighthouse-pq-bn <beacon_node flags>` (`LEANVM_THREADS` sets the prover's threads). `ci/Dockerfile.heze-devnet-2` builds `libxatu.so` from a pinned xatu-sidecar commit that accepts `INCLUSION_LIST` events and places it at `xatu/src/libxatu.so`, so `build.rs` skips its release download.
 
 ### Patches
 
