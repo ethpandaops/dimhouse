@@ -58,6 +58,9 @@ impl XatuObserver {
 
         // Build Xatu processor config
         let xatu_config = crate::config::XatuProcessorConfig {
+            source_clock: crate::config::SourceClockConfig::dimhouse(
+                full_config.source_host_id.clone(),
+            ),
             name: full_config
                 .node
                 .as_ref()

@@ -9,7 +9,13 @@ const XATU_SIDECAR_VERSION: &str = "v0.1.1";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
-    let lib_dir = Path::new(&manifest_dir).join("src");
+    // An explicit local/unreleased library never silently falls back to v0.1.1.
+    println!("cargo:rerun-if-env-changed=XATU_SIDECAR_LIB_DIR");
+    let supplied_lib_dir = env::var_os("XATU_SIDECAR_LIB_DIR");
+    let lib_dir = supplied_lib_dir
+        .as_ref()
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(&manifest_dir).join("src"));
 
     // Newer lighthouse makes SignedExecutionPayloadBid a fork superstruct read via `message()`.
     println!("cargo:rustc-check-cfg=cfg(xatu_bid_superstruct)");
@@ -21,8 +27,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Partial data column capture needs the fork-aware partial types (release-v8.3.0 onwards).
     println!("cargo:rustc-check-cfg=cfg(xatu_partial_columns)");
-    let partial_src = Path::new(&manifest_dir)
-        .join("../consensus/types/src/data/partial_data_column_sidecar.rs");
+    let partial_src =
+        Path::new(&manifest_dir).join("../consensus/types/src/data/partial_data_column_sidecar.rs");
     if fs::read_to_string(&partial_src).is_ok_and(|src| src.contains("PartialDataColumnGroupId")) {
         println!("cargo:rustc-cfg=xatu_partial_columns");
     }
@@ -45,7 +51,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let lib_path = lib_dir.join(&lib_filename);
 
     // Check if we need to download the library
-    if !lib_path.exists() || should_update_library(&lib_path) {
+    if supplied_lib_dir.is_some() {
+        if !lib_path.is_file() {
+            return Err(format!(
+                "explicit sidecar library does not exist: {}",
+                lib_path.display()
+            )
+            .into());
+        }
+        println!("cargo:rerun-if-changed={}", lib_path.display());
+    } else if !lib_path.exists() || should_update_library(&lib_path) {
         download_xatu_sidecar(&lib_dir)?;
     }
 
