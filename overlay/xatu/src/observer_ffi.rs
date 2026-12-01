@@ -1277,8 +1277,6 @@ impl BidFields {
     }
 }
 
-// Use the decoded variant, not the current fork or a committee index, to preserve
-// the original payload vote on late Gloas/PQ messages without inventing one for Electra.
 fn aggregate_original_data_index<E: EthSpec>(
     attestation: types::AttestationRef<'_, E>,
 ) -> Option<u64> {

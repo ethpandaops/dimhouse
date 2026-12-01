@@ -72,8 +72,6 @@ pub enum EventData {
         target_epoch: u64,
         target_root: String,
         committee_index: u64,
-        // Exact Gloas/PQ data.index, distinct from the committee-bit projection.
-        // Omit for pre-Gloas or unavailable input; Some(0) is a known vote.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         original_data_index: Option<u64>,
         // Aggregation and signature fields
