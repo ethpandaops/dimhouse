@@ -361,7 +361,9 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
                 SingleAttestation::Electra(attestation) => {
                     signature_hex(&attestation.signature.serialize())
                 }
-                SingleAttestation::Pq(attestation) => signature_hex(attestation.signature.as_bytes()),
+                SingleAttestation::Pq(attestation) => {
+                    signature_hex(attestation.signature.as_bytes())
+                }
             },
         );
         #[cfg(not(xatu_pq))]
@@ -502,6 +504,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
                 .aggregate()
                 .committee_index()
                 .unwrap_or(attestation_data.index),
+            original_data_index: aggregate_original_data_index(aggregate.message().aggregate()),
             // Aggregation and signature fields
             aggregation_bits: aggregation_bits_hex(aggregate.message().aggregate()),
             signature: aggregate_signature_hex(&aggregate),
@@ -1200,9 +1203,10 @@ fn signature_hex(bytes: &[u8]) -> String {
 fn aggregate_signature_hex<E: EthSpec>(aggregate: &SignedAggregateAndProof<E>) -> String {
     match aggregate.signature_pq() {
         Ok(signature) => signature_hex(signature.as_bytes()),
-        Err(_) => aggregate
-            .signature()
-            .map_or_else(|_| String::from("0x"), |signature| signature_hex(&signature.serialize())),
+        Err(_) => aggregate.signature().map_or_else(
+            |_| String::from("0x"),
+            |signature| signature_hex(&signature.serialize()),
+        ),
     }
 }
 
@@ -1219,7 +1223,10 @@ fn aggregation_bits_hex<'a, E: EthSpec>(attestation: types::AttestationRef<'a, E
     types::map_attestation_ref!(&'a _, attestation, |att, cons| {
         // Calling the variant constructor lets the compiler infer the macro's generic parameters.
         let _ = cons(att);
-        format!("0x{}", ::hex::encode(::ssz::Encode::as_ssz_bytes(&att.aggregation_bits)))
+        format!(
+            "0x{}",
+            ::hex::encode(::ssz::Encode::as_ssz_bytes(&att.aggregation_bits))
+        )
     })
 }
 
@@ -1266,6 +1273,71 @@ impl BidFields {
             fee_recipient: message.fee_recipient,
             gas_limit: message.gas_limit,
             blob_kzg_commitment_count: message.blob_kzg_commitments.len(),
+        }
+    }
+}
+
+// Use the decoded variant, not the current fork or a committee index, to preserve
+// the original payload vote on late Gloas/PQ messages without inventing one for Electra.
+fn aggregate_original_data_index<E: EthSpec>(
+    attestation: types::AttestationRef<'_, E>,
+) -> Option<u64> {
+    match attestation {
+        types::AttestationRef::Gloas(attestation) => Some(attestation.data.index),
+        #[cfg(xatu_pq)]
+        types::AttestationRef::Pq(attestation) => Some(attestation.data.index),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod payload_vote_tests {
+    use super::*;
+    use types::{Attestation, ChainSpec, Checkpoint, Epoch, Hash256, MainnetEthSpec, Slot};
+
+    #[test]
+    fn original_index_uses_decoded_fork_and_preserves_raw_value() {
+        let mut spec = ChainSpec::mainnet();
+        spec.electra_fork_epoch = Some(Epoch::new(1));
+        spec.fulu_fork_epoch = None;
+        spec.gloas_fork_epoch = Some(Epoch::new(2));
+        spec.heze_fork_epoch = None;
+        #[cfg(xatu_pq)]
+        {
+            spec.pq_fork_epoch = Some(Epoch::new(3));
+        }
+        let mut slots = vec![(0, false), (32, false), (64, true)];
+        #[cfg(xatu_pq)]
+        slots.push((96, true));
+        for (slot, has_payload_vote) in slots {
+            for value in [0, 1, 2, u64::MAX] {
+                let mut attestation = Attestation::<MainnetEthSpec>::empty_for_signing(
+                    11,
+                    2,
+                    Slot::new(slot),
+                    Hash256::default(),
+                    Checkpoint {
+                        epoch: Epoch::new(0),
+                        root: Hash256::default(),
+                    },
+                    Checkpoint {
+                        epoch: Epoch::new(0),
+                        root: Hash256::default(),
+                    },
+                    false,
+                    &spec,
+                )
+                .unwrap();
+                attestation.data_mut().index = value;
+                assert_eq!(
+                    aggregate_original_data_index(attestation.to_ref()),
+                    has_payload_vote.then_some(value)
+                );
+                assert_eq!(
+                    attestation.committee_index(),
+                    Some(if slot == 0 { value } else { 11 })
+                );
+            }
         }
     }
 }

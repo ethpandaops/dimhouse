@@ -2,6 +2,23 @@
 
 Patch-based overlay for integrating [Xatu Sidecar](https://github.com/ethpandaops/xatu-sidecar) observability into [Lighthouse](https://github.com/sigp/lighthouse).
 
+## Original aggregate payload votes
+
+Gloas/PQ aggregate events now include optional `original_data_index` in the
+Rust-to-sidecar JSON, separately from the existing committee index. It is the
+exact original `AttestationData.index`: zero is preserved, malformed values
+remain observable, and Base/Electra events omit the field. Older JSON inputs
+without the field still deserialize.
+
+This requires an xatu-sidecar release containing
+[the matching optional-input and protobuf change](https://github.com/ethpandaops/xatu-sidecar/pull/22). **The currently pinned v0.1.1 does not export this
+field.** After that dependency is released, update `XATU_SIDECAR_VERSION` in
+`overlay/xatu/build.rs`, remove any cached `libxatu.so`/`libxatu.dylib` from the
+build input, and rebuild/redeploy the platform Dimhouse observer. Merely
+updating the Xatu server or restarting the existing observer image is not
+sufficient. Server/consumer schema and ClickHouse migration 031 must also be
+present; historical rows remain NULL.
+
 ## Gloas (ePBS)
 
 On top of the pre-Gloas gossip events, the router forwards the EIP-7732 gossip topics to xatu (requires xatu-sidecar v0.0.7 or later):
