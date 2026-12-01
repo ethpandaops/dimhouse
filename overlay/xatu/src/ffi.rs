@@ -72,6 +72,8 @@ pub enum EventData {
         target_epoch: u64,
         target_root: String,
         committee_index: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        original_data_index: Option<u64>,
         // Aggregation and signature fields
         aggregation_bits: String, // Hex-encoded aggregation bits
         signature: String,        // Hex-encoded signature
@@ -331,5 +333,42 @@ impl XatuFFI {
 impl Drop for XatuFFI {
     fn drop(&mut self) {
         Self::close();
+    }
+}
+
+#[cfg(test)]
+mod payload_vote_tests {
+    use super::EventData;
+
+    #[test]
+    fn aggregate_json_distinguishes_missing_from_zero() {
+        let fixture = serde_json::json!({
+            "event_type": "AGGREGATE_AND_PROOF", "peer_id": "peer", "slot": 32,
+            "epoch": 1, "attestation_data_root": "0x01", "aggregator_index": 88,
+            "timestamp_ms": 1, "message_id": "message", "topic": "topic", "message_size": 1,
+            "source_epoch": 0, "source_root": "0x02", "target_epoch": 1, "target_root": "0x03",
+            "committee_index": 11, "aggregation_bits": "0x07", "signature": "0x"
+        });
+        for vote in [None, Some(0), Some(1), Some(2), Some(u64::MAX)] {
+            let mut input = fixture.clone();
+            if let Some(value) = vote {
+                input["original_data_index"] = value.into();
+            }
+            let event: EventData = serde_json::from_value(input).unwrap();
+            let output = serde_json::to_value(event).unwrap();
+            assert_eq!(output["committee_index"], 11);
+            assert_eq!(
+                output.get("original_data_index").and_then(|v| v.as_u64()),
+                vote
+            );
+            assert_eq!(output.get("original_data_index").is_some(), vote.is_some());
+        }
+        let mut input = fixture;
+        input["original_data_index"] = serde_json::Value::Null;
+        let event: EventData = serde_json::from_value(input).unwrap();
+        assert!(serde_json::to_value(event)
+            .unwrap()
+            .get("original_data_index")
+            .is_none());
     }
 }
