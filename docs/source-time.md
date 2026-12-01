@@ -33,22 +33,32 @@ channel policy, or network-duty wait changes here. Old Go libraries ignore the
 additive config; old Rust builds plus a new library remain external/unknown until
 the source declaration is available.
 
-## Building the unpublished change locally
+## Release dependency and reproducible validation
 
-The default released library remains v0.1.1 for backward compatibility. That old
-library does not emit source-time metadata. The new local override explicitly
-selects an unreleased library without silently downloading a fallback:
+**Merge/release gate:** the default download remains the actual released v0.1.1,
+which does not emit source-time metadata. This PR is not ready to merge as a
+feature-enabled default build until a real sidecar release containing timestamp
+preservation is published, `XATU_SIDECAR_VERSION` is updated to that release, and
+any stale bundled/cached library is replaced. No future release version is
+invented and no release/image is published by this PR.
+
+The complete path is reviewable now using the explicit library override and
+published [sidecar source commit
+`0c501ea14db2`](https://github.com/ethDreamer/xatu-sidecar/commit/0c501ea14db21de9c6072f5668a1ec68a64d18c4).
+That source pins a publicly available Xatu timestamp contract with verified
+module checksums. Build it independently of a local workspace:
 
 ```sh
-XATU_SIDECAR_LIB_DIR=/absolute/path/to/local/library cargo check -p xatu
+git clone https://github.com/ethDreamer/xatu-sidecar.git
+git -C xatu-sidecar checkout 0c501ea14db21de9c6072f5668a1ec68a64d18c4
+(cd xatu-sidecar && GOWORK=off go build -buildmode=c-shared -o libxatu.so .)
+XATU_SIDECAR_LIB_DIR=/absolute/path/to/xatu-sidecar cargo check -p xatu
 ```
 
-The directory must contain `libxatu.dylib` on macOS or `libxatu.so` on Linux, built
-from the companion xatu-sidecar source-time branch and its Xatu shared-contract
-dependency. Missing explicit libraries fail the build. No binary is committed.
-A future rollout must either provide the new library through this override or
-pin a real new sidecar release and replace any stale bundled library; no new
-release or deployed image is claimed by this branch.
+Use `libxatu.dylib` on macOS. The override requires the selected file to exist and
+never silently downloads v0.1.1 as a fallback. No binary is committed. Old Go
+libraries ignore the additive config, so an old library must not be mistaken for
+a working timestamp-preservation deployment.
 
 Local tests check old config compatibility, explicit host forwarding and exact
 serialized sourceClock keys. The overlay was compiled and tested against the
