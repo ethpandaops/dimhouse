@@ -13,12 +13,17 @@ Existing source hooks and FFI values are unchanged:
 - Standard gossip observer events receive a duration from Lighthouse's system
   slot clock at the existing message-observation hook and convert it with
   `as_millis()`. This is a receipt/observation timestamp, not proof of publication
-  or causal transport delay. On PQ paths the existing received wall timestamp
-  is forwarded through that hook.
+  or causal transport delay. The PQ patch also has a separate `received_wall` value, but passes
+  `seen_timestamp` from the slot clock into this observer. Do not confuse those
+  hooks.
 - Partial data-column observations/outcomes and completion events use the
   existing `SystemTime`-based millisecond helper at their respective hooks. Their
   causality differs from the original gossip receipt; the event type identifies
   the stage. The generic capture label does not collapse those meanings.
+
+Existing clock-failure fallbacks can emit zero; this preservation change retains
+that value and does not certify it as a valid observation. Analysis must reject
+out-of-window values and unsynchronized/stepped-clock intervals.
 
 The Go sidecar preserves these integer millisecond inputs, the declared basis and
 identity, and its exact existing corrected timestamp. **Millisecond source
