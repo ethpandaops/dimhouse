@@ -25,6 +25,12 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_compressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_uncompressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_source: Option<crate::message_size::MessageSizeSource>,
         timestamp_ms: i64,
         slot: u64,
         epoch: u64,
@@ -66,6 +72,12 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_compressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_uncompressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_source: Option<crate::message_size::MessageSizeSource>,
         // Additional attestation data fields
         source_epoch: u64,
         source_root: String,
@@ -142,6 +154,12 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_compressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_uncompressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_source: Option<crate::message_size::MessageSizeSource>,
     },
     #[serde(rename = "EXECUTION_PAYLOAD_BID")]
     ExecutionPayloadBid {
@@ -372,5 +390,51 @@ mod payload_vote_tests {
             .unwrap()
             .get("original_data_index")
             .is_none());
+    }
+}
+
+#[cfg(test)]
+mod message_size_tests {
+    use super::EventData;
+    use crate::MessageSize;
+
+    fn envelope(size: MessageSize) -> serde_json::Value {
+        serde_json::to_value(EventData::ExecutionPayloadEnvelope {
+            peer_id: "peer".into(),
+            slot: 1,
+            epoch: 0,
+            builder_index: 2,
+            beacon_block_root: "0x01".into(),
+            block_hash: "0x02".into(),
+            state_root: "0x03".into(),
+            timestamp_ms: 1,
+            message_id: "message".into(),
+            topic: "topic".into(),
+            message_size: size.legacy as u32,
+            message_size_compressed: size.compressed,
+            message_size_uncompressed: size.uncompressed,
+            message_size_source: size.source,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn sizes_serialize_flat_and_omit_unknowns() {
+        let hit = envelope(MessageSize::from_snappy_cache(Some(0), 100));
+        assert_eq!(hit["message_size"], 0);
+        assert_eq!(hit["message_size_compressed"], 0);
+        assert_eq!(hit["message_size_uncompressed"], 100);
+        assert_eq!(hit["message_size_source"], "snappy_cache");
+
+        let miss = envelope(MessageSize::from_snappy_cache(None, 100));
+        assert!(miss.get("message_size_compressed").is_none());
+        assert_eq!(miss["message_size_uncompressed"], 100);
+        assert_eq!(miss["message_size_source"], "decompressed_fallback");
+
+        let plain = envelope(MessageSize::from(100));
+        assert_eq!(plain["message_size"], 100);
+        assert!(plain.get("message_size_compressed").is_none());
+        assert!(plain.get("message_size_uncompressed").is_none());
+        assert!(plain.get("message_size_source").is_none());
     }
 }
