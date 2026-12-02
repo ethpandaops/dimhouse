@@ -1,7 +1,7 @@
 # Decoded gossip object sizes (PQ patch)
 
-The `pq-devnet-1` and `pq-devnet-2` patches keeps the optional compressed length from the existing
-Snappy size cache and the already available decompressed SSZ length. It exports
+The `pq-devnet-1` and `pq-devnet-2` patches keep the optional compressed length from the existing
+Snappy size cache and the already available decompressed SSZ length. They export
 both for decoded blocks, aggregates and envelopes. Existing `message_size` stays
 compressed on cache hit and decompressed on miss for backward compatibility.
 
