@@ -9,7 +9,7 @@ const XATU_SIDECAR_VERSION: &str = "v0.1.3";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
-    // An explicit local/unreleased library never silently falls back to v0.1.1.
+    // An explicit local/unreleased library never silently falls back to the default release.
     println!("cargo:rerun-if-env-changed=XATU_SIDECAR_LIB_DIR");
     let supplied_lib_dir = env::var_os("XATU_SIDECAR_LIB_DIR");
     let lib_dir = supplied_lib_dir

@@ -35,7 +35,7 @@ the source declaration is available.
 
 ## Release dependency and reproducible validation
 
-**Merge/release gate:** the default download remains the actual released v0.1.1,
+**Merge/release gate:** the default download remains the actual released v0.1.3,
 which does not emit source-time metadata. This PR is not ready to merge as a
 feature-enabled default build until a real sidecar release containing timestamp
 preservation is published, `XATU_SIDECAR_VERSION` is updated to that release, and
@@ -44,24 +44,31 @@ invented and no release/image is published by this PR.
 
 The complete path is reviewable now using the explicit library override and
 published [sidecar source commit
-`0c501ea14db2`](https://github.com/ethDreamer/xatu-sidecar/commit/0c501ea14db21de9c6072f5668a1ec68a64d18c4).
+`719919e149b6`](https://github.com/ethDreamer/xatu-sidecar/commit/719919e149b644c6723c3e5f3ad12147ce21d42d).
 That source pins a publicly available Xatu timestamp contract with verified
 module checksums. Build it independently of a local workspace:
 
 ```sh
 git clone https://github.com/ethDreamer/xatu-sidecar.git
-git -C xatu-sidecar checkout 0c501ea14db21de9c6072f5668a1ec68a64d18c4
+git -C xatu-sidecar checkout 719919e149b644c6723c3e5f3ad12147ce21d42d
 (cd xatu-sidecar && GOWORK=off go build -buildmode=c-shared -o libxatu.so .)
 XATU_SIDECAR_LIB_DIR=/absolute/path/to/xatu-sidecar cargo check -p xatu
 ```
 
 Use `libxatu.dylib` on macOS. The override requires the selected file to exist and
-never silently downloads v0.1.1 as a fallback. No binary is committed. Old Go
+never silently downloads the default release as a fallback. No binary is committed. Old Go
 libraries ignore the additive config, so an old library must not be mistaken for
 a working timestamp-preservation deployment.
 
-Local tests check old config compatibility, explicit host forwarding and exact
-serialized sourceClock keys. The overlay was compiled and tested against the
-isolated Lighthouse PQ `b0a90e94271720a1ff88117d102d748c0f59cc36` checkout, and the
-new Go library was built and linked. Source-level coverage is not a verification
-of a running Dimhouse/TYSM image or platform host Chrony coverage.
+Validation against Lighthouse PQ `bc35acd80794ac95866d884f695ec390ab475fba`
+passed `cargo check -p xatu -p network` and all 14 overlay Rust tests, including
+source-clock config, payload-vote and flat message-size omission/zero behavior.
+Both PQ patch files were regenerated with `scripts/save-patch.sh` and apply
+cleanly to that source; their contents are identical.
+
+An actual C Init/batch export/Shutdown smoke with the combined sidecar preserved
+original millisecond time, declared host/process identity and precision together
+with compressed size zero, uncompressed size 100 and `snappy_cache` provenance.
+Explicit missing-library selection failed rather than falling back; valid
+selection passed. These are isolated integration checks, not verification of a
+running Dimhouse/TYSM image or platform host/Chrony coverage.

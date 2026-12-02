@@ -10,14 +10,13 @@ exact original `AttestationData.index`: zero is preserved, malformed values
 remain observable, and Base/Electra events omit the field. Older JSON inputs
 without the field still deserialize.
 
-This requires an xatu-sidecar release containing
-[the matching optional-input and protobuf change](https://github.com/ethpandaops/xatu-sidecar/pull/22). **The currently pinned v0.1.1 does not export this
-field.** After that dependency is released, update `XATU_SIDECAR_VERSION` in
-`overlay/xatu/build.rs`, remove any cached `libxatu.so`/`libxatu.dylib` from the
-build input, and rebuild/redeploy the platform Dimhouse observer. Merely
-updating the Xatu server or restarting the existing observer image is not
-sufficient. Server/consumer schema and ClickHouse migration 031 must also be
-present; historical rows remain NULL.
+The pinned xatu-sidecar v0.1.3 includes
+[the optional-input and protobuf change](https://github.com/ethpandaops/xatu-sidecar/pull/22)
+and the compressed/uncompressed message-size fields from sidecar #24. Remove any
+stale cached `libxatu.so`/`libxatu.dylib` when rebuilding. Server/consumer schema
+and ClickHouse migration 031 must also be present for payload votes; historical
+rows remain NULL. Timestamp preservation has a separate release gate described
+in [source-time.md](docs/source-time.md).
 
 ## Gloas (ePBS)
 
