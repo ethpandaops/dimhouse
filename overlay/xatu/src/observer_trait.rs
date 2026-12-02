@@ -11,7 +11,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _block: std::sync::Arc<types::SignedBeaconBlock<E>>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -25,7 +25,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _should_process: bool,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -37,7 +37,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _aggregate: std::sync::Arc<types::SignedAggregateAndProof<E>>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -51,7 +51,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _blob_sidecar: std::sync::Arc<types::BlobSidecar<E>>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -65,7 +65,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _column_sidecar: std::sync::Arc<types::DataColumnSidecar<E>>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -78,7 +78,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _envelope: std::sync::Arc<types::SignedExecutionPayloadEnvelope<E>>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -91,7 +91,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _bid: std::sync::Arc<types::SignedExecutionPayloadBid<E>>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -104,7 +104,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _message: std::sync::Arc<types::PayloadAttestationMessage>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
@@ -117,7 +117,7 @@ pub(crate) trait XatuObserverTrait: Send + Sync {
         _preferences: std::sync::Arc<types::SignedProposerPreferences>,
         _timestamp_millis: u64,
         _topic: String,
-        _message_size: usize,
+        _message_size: crate::MessageSize,
     ) -> ObserverResult {
         ObserverResult::Ok
     }
