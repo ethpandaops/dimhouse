@@ -25,6 +25,8 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_provenance: Option<crate::MessageSizeProvenance>,
         timestamp_ms: i64,
         slot: u64,
         epoch: u64,
@@ -66,6 +68,8 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_provenance: Option<crate::MessageSizeProvenance>,
         // Additional attestation data fields
         source_epoch: u64,
         source_root: String,
@@ -140,6 +144,8 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_provenance: Option<crate::MessageSizeProvenance>,
     },
     #[serde(rename = "EXECUTION_PAYLOAD_BID")]
     ExecutionPayloadBid {
