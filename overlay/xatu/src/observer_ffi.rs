@@ -309,7 +309,9 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             message_id: hex::encode(&message_id.0),
             topic,
             message_size: message_size.legacy as u32,
-            message_size_provenance: message_size.provenance,
+            message_size_compressed: message_size.compressed,
+            message_size_uncompressed: message_size.uncompressed,
+            message_size_source: message_size.source,
             timestamp_ms: timestamp_millis as i64,
             slot: slot_u64,
             epoch,
@@ -494,7 +496,9 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             message_id: hex::encode(&message_id.0),
             topic,
             message_size: message_size.legacy as u32,
-            message_size_provenance: message_size.provenance,
+            message_size_compressed: message_size.compressed,
+            message_size_uncompressed: message_size.uncompressed,
+            message_size_source: message_size.source,
             // Additional attestation data fields
             source_epoch: attestation_data.source.epoch.as_u64(),
             source_root: format!("0x{}", hex::encode(attestation_data.source.root.0)),
@@ -771,7 +775,9 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             message_id: hex::encode(&message_id.0),
             topic,
             message_size: message_size.legacy as u32,
-            message_size_provenance: message_size.provenance,
+            message_size_compressed: message_size.compressed,
+            message_size_uncompressed: message_size.uncompressed,
+            message_size_source: message_size.source,
         };
 
         if let Some(sender) = &self.event_sender {

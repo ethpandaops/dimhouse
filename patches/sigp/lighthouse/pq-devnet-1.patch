@@ -89,14 +89,14 @@ index 39301cb38..77115f3e0 100644
              &metrics::EXECUTION_LAYER_REQUEST_TIMES,
              &[metrics::FORKCHOICE_UPDATED],
 diff --git a/beacon_node/lighthouse_network/src/service/mod.rs b/beacon_node/lighthouse_network/src/service/mod.rs
-index ebc156f38..5b29e5026 100644
+index ebc156f38..23cd55a93 100644
 --- a/beacon_node/lighthouse_network/src/service/mod.rs
 +++ b/beacon_node/lighthouse_network/src/service/mod.rs
 @@ -110,6 +110,8 @@ pub enum NetworkEvent<E: EthSpec> {
          topic: TopicHash,
          /// The message itself.
          message: PubsubMessage<E>,
-+        /// Cached inbound Snappy payload length; absent on cache miss.
++        /// The snappy-compressed size of the message, when it was cached.
 +        compressed_size: Option<usize>,
          received_at: Instant,
          received_wall: SystemTime,
@@ -124,11 +124,10 @@ index ebc156f38..5b29e5026 100644
      },
      /// Inform the network to send a Status to this peer.
      StatusPeer(PeerId),
-@@ -1612,11 +1630,16 @@ impl<E: EthSpec> Network<E> {
+@@ -1612,11 +1630,15 @@ impl<E: EthSpec> Network<E> {
                              );
                          }
                          // Notify the network
-+                        // Preserve cache availability; never relabel decompressed bytes as compressed.
 +                        let compressed_size =
 +                            crate::types::get_compressed_size(&gs_msg.topic, &gs_msg.data);
 +
@@ -141,7 +140,7 @@ index ebc156f38..5b29e5026 100644
                              received_at,
                              received_wall,
                              decoded_bytes,
-@@ -1629,7 +1652,7 @@ impl<E: EthSpec> Network<E> {
+@@ -1629,7 +1651,7 @@ impl<E: EthSpec> Network<E> {
                  peer_id,
                  group_id,
                  message,
@@ -150,7 +149,7 @@ index ebc156f38..5b29e5026 100644
              } => {
                  let topic = GossipTopic::decode(topic_hash.as_str())
                      .inspect_err(|error| {
-@@ -1655,6 +1678,14 @@ impl<E: EthSpec> Network<E> {
+@@ -1655,6 +1677,14 @@ impl<E: EthSpec> Network<E> {
                              //reject the message
                              self.gossipsub_mut()
                                  .report_invalid_partial(peer_id, &topic_hash);
@@ -165,7 +164,7 @@ index ebc156f38..5b29e5026 100644
                          }
                          Ok(column) => {
                              debug!(
-@@ -1669,9 +1700,21 @@ impl<E: EthSpec> Network<E> {
+@@ -1669,9 +1699,21 @@ impl<E: EthSpec> Network<E> {
                                  source: peer_id,
                                  column: Box::new(column),
                                  topic,

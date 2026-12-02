@@ -13,7 +13,6 @@ mod ffi;
 mod init;
 mod message_size;
 mod metrics;
-pub use message_size::{MessageSize, MessageSizeProvenance};
 mod observer_ffi;
 mod observer_trait;
 #[cfg(xatu_partial_columns)]
@@ -26,6 +25,7 @@ use types::{EthSpec, SignedBeaconBlock};
 pub use config::{NetworkInfo, XatuConfig};
 pub use emitter::{events_enabled, set_event_gate, set_fork_context, sync_state_allows_events};
 pub use init::{init, init_with_chain_spec, init_with_chain_spec_and_genesis};
+pub use message_size::MessageSize;
 #[cfg(xatu_partial_columns)]
 pub use partial::{
     on_data_column_completed, on_partial_data_column_received, on_partial_data_columns_published,
