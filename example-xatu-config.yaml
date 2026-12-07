@@ -6,6 +6,9 @@ name: "dimhouse-node"
 # Optional NTP server for time synchronization
 # ntpServer: "pool.ntp.org"
 
+# Optional address to serve the xatu output metrics (xatu_processor_*) on, at /metrics
+# metricsAddr: "0.0.0.0:9091"
+
 # Optional ethereum configuration
 ethereum:
   # Override the network name if needed (e.g., "mainnet", "sepolia", "holesky")

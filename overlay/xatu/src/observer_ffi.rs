@@ -99,6 +99,7 @@ impl XatuObserver {
         // Create combined config with runtime info
         let config_with_runtime = crate::config::FullConfigWithRuntime {
             log_level,
+            metrics_addr: full_config.metrics_addr.clone(),
             processor: xatu_config,
         };
 
