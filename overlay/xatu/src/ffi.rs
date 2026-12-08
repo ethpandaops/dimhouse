@@ -25,6 +25,12 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_compressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_uncompressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_source: Option<crate::message_size::MessageSizeSource>,
         timestamp_ms: i64,
         slot: u64,
         epoch: u64,
@@ -66,12 +72,20 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_compressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_uncompressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_source: Option<crate::message_size::MessageSizeSource>,
         // Additional attestation data fields
         source_epoch: u64,
         source_root: String,
         target_epoch: u64,
         target_root: String,
         committee_index: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        original_data_index: Option<u64>,
         // Aggregation and signature fields
         aggregation_bits: String, // Hex-encoded aggregation bits
         signature: String,        // Hex-encoded signature
@@ -138,6 +152,12 @@ pub enum EventData {
         message_id: String,
         topic: String,
         message_size: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_compressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_uncompressed: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_size_source: Option<crate::message_size::MessageSizeSource>,
     },
     #[serde(rename = "EXECUTION_PAYLOAD_BID")]
     ExecutionPayloadBid {
@@ -331,5 +351,88 @@ impl XatuFFI {
 impl Drop for XatuFFI {
     fn drop(&mut self) {
         Self::close();
+    }
+}
+
+#[cfg(test)]
+mod payload_vote_tests {
+    use super::EventData;
+
+    #[test]
+    fn aggregate_json_distinguishes_missing_from_zero() {
+        let fixture = serde_json::json!({
+            "event_type": "AGGREGATE_AND_PROOF", "peer_id": "peer", "slot": 32,
+            "epoch": 1, "attestation_data_root": "0x01", "aggregator_index": 88,
+            "timestamp_ms": 1, "message_id": "message", "topic": "topic", "message_size": 1,
+            "source_epoch": 0, "source_root": "0x02", "target_epoch": 1, "target_root": "0x03",
+            "committee_index": 11, "aggregation_bits": "0x07", "signature": "0x"
+        });
+        for vote in [None, Some(0), Some(1), Some(2), Some(u64::MAX)] {
+            let mut input = fixture.clone();
+            if let Some(value) = vote {
+                input["original_data_index"] = value.into();
+            }
+            let event: EventData = serde_json::from_value(input).unwrap();
+            let output = serde_json::to_value(event).unwrap();
+            assert_eq!(output["committee_index"], 11);
+            assert_eq!(
+                output.get("original_data_index").and_then(|v| v.as_u64()),
+                vote
+            );
+            assert_eq!(output.get("original_data_index").is_some(), vote.is_some());
+        }
+        let mut input = fixture;
+        input["original_data_index"] = serde_json::Value::Null;
+        let event: EventData = serde_json::from_value(input).unwrap();
+        assert!(serde_json::to_value(event)
+            .unwrap()
+            .get("original_data_index")
+            .is_none());
+    }
+}
+
+#[cfg(test)]
+mod message_size_tests {
+    use super::EventData;
+    use crate::MessageSize;
+
+    fn envelope(size: MessageSize) -> serde_json::Value {
+        serde_json::to_value(EventData::ExecutionPayloadEnvelope {
+            peer_id: "peer".into(),
+            slot: 1,
+            epoch: 0,
+            builder_index: 2,
+            beacon_block_root: "0x01".into(),
+            block_hash: "0x02".into(),
+            state_root: "0x03".into(),
+            timestamp_ms: 1,
+            message_id: "message".into(),
+            topic: "topic".into(),
+            message_size: size.legacy as u32,
+            message_size_compressed: size.compressed,
+            message_size_uncompressed: size.uncompressed,
+            message_size_source: size.source,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn sizes_serialize_flat_and_omit_unknowns() {
+        let hit = envelope(MessageSize::from_snappy_cache(Some(0), 100));
+        assert_eq!(hit["message_size"], 0);
+        assert_eq!(hit["message_size_compressed"], 0);
+        assert_eq!(hit["message_size_uncompressed"], 100);
+        assert_eq!(hit["message_size_source"], "snappy_cache");
+
+        let miss = envelope(MessageSize::from_snappy_cache(None, 100));
+        assert!(miss.get("message_size_compressed").is_none());
+        assert_eq!(miss["message_size_uncompressed"], 100);
+        assert_eq!(miss["message_size_source"], "decompressed_fallback");
+
+        let plain = envelope(MessageSize::from(100));
+        assert_eq!(plain["message_size"], 100);
+        assert!(plain.get("message_size_compressed").is_none());
+        assert!(plain.get("message_size_uncompressed").is_none());
+        assert!(plain.get("message_size_source").is_none());
     }
 }

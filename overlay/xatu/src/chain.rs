@@ -38,7 +38,7 @@ impl<E: EthSpec> XatuChain<E> {
         block: Arc<types::SignedBeaconBlock<E>>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_block(
@@ -48,7 +48,7 @@ impl<E: EthSpec> XatuChain<E> {
                 block,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -64,7 +64,7 @@ impl<E: EthSpec> XatuChain<E> {
         should_process: bool,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_attestation(
@@ -75,7 +75,7 @@ impl<E: EthSpec> XatuChain<E> {
                 should_process,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -89,7 +89,7 @@ impl<E: EthSpec> XatuChain<E> {
         aggregate: Arc<types::SignedAggregateAndProof<E>>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_aggregate_and_proof(
@@ -98,7 +98,7 @@ impl<E: EthSpec> XatuChain<E> {
                 aggregate,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -114,7 +114,7 @@ impl<E: EthSpec> XatuChain<E> {
         blob_sidecar: Arc<types::BlobSidecar<E>>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_blob_sidecar(
@@ -125,7 +125,7 @@ impl<E: EthSpec> XatuChain<E> {
                 blob_sidecar,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -141,7 +141,7 @@ impl<E: EthSpec> XatuChain<E> {
         column_sidecar: Arc<types::DataColumnSidecar<E>>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_data_column_sidecar(
@@ -152,7 +152,7 @@ impl<E: EthSpec> XatuChain<E> {
                 column_sidecar,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -167,7 +167,7 @@ impl<E: EthSpec> XatuChain<E> {
         envelope: Arc<types::SignedExecutionPayloadEnvelope<E>>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_execution_payload_envelope(
@@ -177,7 +177,7 @@ impl<E: EthSpec> XatuChain<E> {
                 envelope,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -192,7 +192,7 @@ impl<E: EthSpec> XatuChain<E> {
         bid: Arc<types::SignedExecutionPayloadBid<E>>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_execution_payload_bid(
@@ -202,7 +202,7 @@ impl<E: EthSpec> XatuChain<E> {
                 bid,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -217,7 +217,7 @@ impl<E: EthSpec> XatuChain<E> {
         message: Arc<types::PayloadAttestationMessage>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_payload_attestation_message(
@@ -227,7 +227,7 @@ impl<E: EthSpec> XatuChain<E> {
                 message,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok
@@ -242,7 +242,7 @@ impl<E: EthSpec> XatuChain<E> {
         preferences: Arc<types::SignedProposerPreferences>,
         timestamp: std::time::Duration,
         topic: String,
-        message_size: usize,
+        message_size: impl Into<crate::MessageSize>,
     ) -> ObserverResult {
         if let Some(exporter) = &self.exporter {
             exporter.on_gossip_proposer_preferences(
@@ -252,7 +252,7 @@ impl<E: EthSpec> XatuChain<E> {
                 preferences,
                 timestamp.as_millis() as u64,
                 topic,
-                message_size,
+                message_size.into(),
             );
         }
         ObserverResult::Ok

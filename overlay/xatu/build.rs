@@ -5,7 +5,7 @@ use std::path::Path;
 
 // Version of xatu-sidecar to download from GitHub releases
 // Update this when new versions are released: https://github.com/ethpandaops/xatu-sidecar/releases
-const XATU_SIDECAR_VERSION: &str = "v0.1.1";
+const XATU_SIDECAR_VERSION: &str = "v0.1.4";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
@@ -33,6 +33,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Path::new(&manifest_dir).join("../consensus/types/src/attestation/attestation.rs");
     if fs::read_to_string(&attestation_src).is_ok_and(|src| src.contains("SingleAttestationPq")) {
         println!("cargo:rustc-cfg=xatu_pq");
+    }
+
+    // Lighthouse's pq-devnet-2-waggle branches disseminate PQ aggregates over waggle instead of gossipsub.
+    println!("cargo:rustc-check-cfg=cfg(xatu_waggle)");
+    let topics_src =
+        Path::new(&manifest_dir).join("../beacon_node/lighthouse_network/src/types/topics.rs");
+    if fs::read_to_string(&topics_src).is_ok_and(|src| src.contains("WaggleKind")) {
+        println!("cargo:rustc-cfg=xatu_waggle");
     }
 
     // Use platform-appropriate library extension

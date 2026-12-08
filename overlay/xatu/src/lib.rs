@@ -11,11 +11,14 @@ mod chain;
 mod emitter;
 mod ffi;
 mod init;
+mod message_size;
 mod metrics;
 mod observer_ffi;
 mod observer_trait;
 #[cfg(xatu_partial_columns)]
 mod partial;
+#[cfg(xatu_waggle)]
+mod waggle;
 
 use lighthouse_network::{MessageId, PeerId};
 use std::sync::Arc;
@@ -24,11 +27,14 @@ use types::{EthSpec, SignedBeaconBlock};
 pub use config::{NetworkInfo, XatuConfig};
 pub use emitter::{events_enabled, set_event_gate, set_fork_context, sync_state_allows_events};
 pub use init::{init, init_with_chain_spec, init_with_chain_spec_and_genesis};
+pub use message_size::MessageSize;
 #[cfg(xatu_partial_columns)]
 pub use partial::{
     on_data_column_completed, on_partial_data_column_received, on_partial_data_columns_published,
     CompletedVia, ReceivedPartial,
 };
+#[cfg(xatu_waggle)]
+pub use waggle::on_waggle_aggregate_and_proof;
 
 // Keep these for backwards compatibility with Lighthouse integration
 pub use chain::XatuChain;
@@ -45,7 +51,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         block: Arc<SignedBeaconBlock<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when an attestation is received via gossip
@@ -58,7 +64,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         should_process: bool,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when an aggregate and proof is received via gossip
@@ -69,7 +75,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         aggregate: Arc<types::SignedAggregateAndProof<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when a blob sidecar is received via gossip
@@ -82,7 +88,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         blob_sidecar: Arc<types::BlobSidecar<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when a data column sidecar is received via gossip
@@ -95,7 +101,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         column_sidecar: Arc<types::DataColumnSidecar<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when an ePBS execution payload envelope is received via gossip
@@ -107,7 +113,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         envelope: Arc<types::SignedExecutionPayloadEnvelope<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when an ePBS execution payload bid is received via gossip
@@ -119,7 +125,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         bid: Arc<types::SignedExecutionPayloadBid<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when an ePBS payload attestation message (PTC vote) is received via gossip
@@ -131,7 +137,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         message: Arc<types::PayloadAttestationMessage>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 
     /// Called when an ePBS proposer preferences message is received via gossip
@@ -143,7 +149,7 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         preferences: Arc<types::SignedProposerPreferences>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     );
 }
 

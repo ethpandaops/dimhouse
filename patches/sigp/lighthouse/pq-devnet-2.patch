@@ -89,15 +89,15 @@ index 803e09a..ae70db3 100644
              &metrics::EXECUTION_LAYER_REQUEST_TIMES,
              &[metrics::FORKCHOICE_UPDATED],
 diff --git a/beacon_node/lighthouse_network/src/service/mod.rs b/beacon_node/lighthouse_network/src/service/mod.rs
-index 38d3520..005f1c4 100644
+index 38d3520..3f9abc9 100644
 --- a/beacon_node/lighthouse_network/src/service/mod.rs
 +++ b/beacon_node/lighthouse_network/src/service/mod.rs
 @@ -113,6 +113,8 @@ pub enum NetworkEvent<E: EthSpec> {
          topic: TopicHash,
          /// The message itself.
          message: PubsubMessage<E>,
-+        /// The size of the raw message data in bytes.
-+        message_size: usize,
++        /// The snappy-compressed size of the message, when it was cached.
++        compressed_size: Option<usize>,
          /// Native object key for a later verified binding, when capture is selected.
          object_key: Option<Box<pq_measurement::bandwidth::protocol::Key>>,
          received_at: Instant,
@@ -124,14 +124,12 @@ index 38d3520..005f1c4 100644
      },
      /// Inform the network to send a Status to this peer.
      StatusPeer(PeerId),
-@@ -1768,12 +1786,18 @@ impl<E: EthSpec> Network<E> {
+@@ -1768,12 +1786,16 @@ impl<E: EthSpec> Network<E> {
                          } else {
                              None
                          };
-+                        // Get the compressed size from our cache, or fall back to decompressed size
-+                        let message_size =
-+                            crate::types::get_compressed_size(&gs_msg.topic, &gs_msg.data)
-+                                .unwrap_or(gs_msg.data.len());
++                        let compressed_size =
++                            crate::types::get_compressed_size(&gs_msg.topic, &gs_msg.data);
 +
                          return Some(NetworkEvent::PubsubMessage {
                              id,
@@ -139,11 +137,11 @@ index 38d3520..005f1c4 100644
                              source: propagation_source,
                              topic: gs_msg.topic,
                              message: msg,
-+                            message_size,
++                            compressed_size,
                              received_at,
                              received_wall,
                              decoded_bytes,
-@@ -1786,7 +1810,7 @@ impl<E: EthSpec> Network<E> {
+@@ -1786,7 +1808,7 @@ impl<E: EthSpec> Network<E> {
                  peer_id,
                  group_id,
                  message,
@@ -152,7 +150,7 @@ index 38d3520..005f1c4 100644
              } => {
                  let topic = GossipTopic::decode(topic_hash.as_str())
                      .inspect_err(|error| {
-@@ -1812,6 +1836,14 @@ impl<E: EthSpec> Network<E> {
+@@ -1812,6 +1834,14 @@ impl<E: EthSpec> Network<E> {
                              //reject the message
                              self.gossipsub_mut()
                                  .report_invalid_partial(peer_id, &topic_hash);
@@ -167,7 +165,7 @@ index 38d3520..005f1c4 100644
                          }
                          Ok(column) => {
                              debug!(
-@@ -1837,9 +1869,21 @@ impl<E: EthSpec> Network<E> {
+@@ -1837,9 +1867,21 @@ impl<E: EthSpec> Network<E> {
                                  object_key,
                                  column: Box::new(column),
                                  topic,
@@ -399,7 +397,7 @@ index 5c97d34..b861c16 100644
                  match &availability_processing_status {
                      AvailabilityProcessingStatus::Imported(_, hash) => {
 diff --git a/beacon_node/network/src/service.rs b/beacon_node/network/src/service.rs
-index 0365075..e5750f6 100644
+index 0365075..fdb7d2e 100644
 --- a/beacon_node/network/src/service.rs
 +++ b/beacon_node/network/src/service.rs
 @@ -54,6 +54,7 @@ use types::{
@@ -465,7 +463,7 @@ index 0365075..e5750f6 100644
                  received_at,
                  received_wall,
                  decoded_bytes,
-+                message_size,
++                compressed_size,
                  ..
              } => {
                  match message {
@@ -475,7 +473,7 @@ index 0365075..e5750f6 100644
                              source,
 +                            topic,
                              message,
-+                            message_size,
++                            xatu::MessageSize::from_snappy_cache(compressed_size, decoded_bytes),
                              object_key,
                              should_process,
                              received_at,
@@ -485,7 +483,7 @@ index 0365075..e5750f6 100644
                              source,
 +                            topic,
                              message,
-+                            message_size,
++                            xatu::MessageSize::from_snappy_cache(compressed_size, decoded_bytes),
                              object_key,
                              true,
                              received_at,
@@ -543,7 +541,7 @@ index 0365075..e5750f6 100644
          peer_id: PeerId,
 +        topic: lighthouse_network::TopicHash,
          gossip_message: PubsubMessage<T::EthSpec>,
-+        message_size: usize,
++        message_size: xatu::MessageSize,
          object_key: Option<Box<pq_measurement::bandwidth::protocol::Key>>,
          should_process: bool,
          received_at: Instant,
