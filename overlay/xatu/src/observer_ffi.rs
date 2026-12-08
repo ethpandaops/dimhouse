@@ -270,7 +270,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         block: Arc<SignedBeaconBlock<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         let slot = block.slot();
         let block_root = block.canonical_root();
@@ -308,7 +308,10 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             peer_id: peer_id.to_string(),
             message_id: hex::encode(&message_id.0),
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
+            message_size_compressed: message_size.compressed,
+            message_size_uncompressed: message_size.uncompressed,
+            message_size_source: message_size.source,
             timestamp_ms: timestamp_millis as i64,
             slot: slot_u64,
             epoch,
@@ -350,7 +353,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         should_process: bool,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         #[cfg(xatu_pq)]
         let (data, committee_index, attester_index, signature) = (
@@ -361,7 +364,9 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
                 SingleAttestation::Electra(attestation) => {
                     signature_hex(&attestation.signature.serialize())
                 }
-                SingleAttestation::Pq(attestation) => signature_hex(attestation.signature.as_bytes()),
+                SingleAttestation::Pq(attestation) => {
+                    signature_hex(attestation.signature.as_bytes())
+                }
             },
         );
         #[cfg(not(xatu_pq))]
@@ -408,7 +413,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             message_id: hex::encode(&message_id.0),
             should_process,
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
             // Additional attestation data fields
             source_epoch: data.source.epoch.as_u64(),
             source_root: format!("0x{}", hex::encode(data.source.root.0)),
@@ -449,7 +454,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         aggregate: Arc<SignedAggregateAndProof<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         let attestation_data = aggregate.message().aggregate().data();
         let beacon_block_root = attestation_data.beacon_block_root;
@@ -490,7 +495,10 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             timestamp_ms: timestamp_millis as i64,
             message_id: hex::encode(&message_id.0),
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
+            message_size_compressed: message_size.compressed,
+            message_size_uncompressed: message_size.uncompressed,
+            message_size_source: message_size.source,
             // Additional attestation data fields
             source_epoch: attestation_data.source.epoch.as_u64(),
             source_root: format!("0x{}", hex::encode(attestation_data.source.root.0)),
@@ -502,6 +510,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
                 .aggregate()
                 .committee_index()
                 .unwrap_or(attestation_data.index),
+            original_data_index: aggregate_original_data_index(aggregate.message().aggregate()),
             // Aggregation and signature fields
             aggregation_bits: aggregation_bits_hex(aggregate.message().aggregate()),
             signature: aggregate_signature_hex(&aggregate),
@@ -532,7 +541,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         blob_sidecar: Arc<BlobSidecar<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         let block_root = blob_sidecar.block_root();
         let slot = blob_sidecar.slot();
@@ -582,7 +591,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             message_id: hex::encode(&message_id.0),
             client,
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
         };
 
         debug!(
@@ -613,7 +622,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         column_sidecar: Arc<DataColumnSidecar<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         let block_root = column_sidecar.block_root();
         let slot = column_sidecar.slot();
@@ -669,7 +678,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
                 message_id: hex::encode(&message_id.0),
                 client,
                 topic,
-                message_size: message_size as u32,
+                message_size: message_size.legacy as u32,
             },
             DataColumnSidecar::Gloas(_) => EventData::DataColumnSidecarGloas {
                 peer_id: peer_id.to_string(),
@@ -681,7 +690,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
                 message_id: hex::encode(&message_id.0),
                 client,
                 topic,
-                message_size: message_size as u32,
+                message_size: message_size.legacy as u32,
             },
         };
 
@@ -712,7 +721,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         envelope: Arc<SignedExecutionPayloadEnvelope<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         #[cfg(xatu_pq)]
         let (slot, builder_index, beacon_block_root, payload) = (
@@ -765,7 +774,10 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             timestamp_ms: timestamp_millis as i64,
             message_id: hex::encode(&message_id.0),
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
+            message_size_compressed: message_size.compressed,
+            message_size_uncompressed: message_size.uncompressed,
+            message_size_source: message_size.source,
         };
 
         if let Some(sender) = &self.event_sender {
@@ -787,7 +799,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         bid: Arc<SignedExecutionPayloadBid<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         let message = BidFields::from_bid(&bid);
         let slot = message.slot;
@@ -829,7 +841,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             timestamp_ms: timestamp_millis as i64,
             message_id: hex::encode(&message_id.0),
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
         };
 
         if let Some(sender) = &self.event_sender {
@@ -851,7 +863,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         message: Arc<PayloadAttestationMessage>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         #[cfg(xatu_pq)]
         let (data, validator_index) = (message.data(), *message.validator_index());
@@ -892,7 +904,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             timestamp_ms: timestamp_millis as i64,
             message_id: hex::encode(&message_id.0),
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
         };
 
         if let Some(sender) = &self.event_sender {
@@ -914,7 +926,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         preferences: Arc<SignedProposerPreferences>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) -> ObserverResult {
         #[cfg(xatu_pq)]
         let message = preferences.message();
@@ -954,7 +966,7 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             timestamp_ms: timestamp_millis as i64,
             message_id: hex::encode(&message_id.0),
             topic,
-            message_size: message_size as u32,
+            message_size: message_size.legacy as u32,
         };
 
         if let Some(sender) = &self.event_sender {
@@ -981,7 +993,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         block: Arc<SignedBeaconBlock<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ = <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_block::<E>(
             self,
@@ -1004,7 +1016,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         should_process: bool,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ = <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_attestation::<E>(
             self,
@@ -1026,7 +1038,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         aggregate: Arc<SignedAggregateAndProof<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ =
             <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_aggregate_and_proof::<E>(
@@ -1049,7 +1061,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         blob_sidecar: Arc<BlobSidecar<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ = <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_blob_sidecar::<E>(
             self,
@@ -1073,7 +1085,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         column_sidecar: Arc<DataColumnSidecar<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ =
             <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_data_column_sidecar::<E>(
@@ -1097,7 +1109,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         envelope: Arc<SignedExecutionPayloadEnvelope<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ = <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_execution_payload_envelope::<E>(
             self,
@@ -1119,7 +1131,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         bid: Arc<SignedExecutionPayloadBid<E>>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ = <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_execution_payload_bid::<
             E,
@@ -1143,7 +1155,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         message: Arc<PayloadAttestationMessage>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ = <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_payload_attestation_message::<E>(
             self,
@@ -1165,7 +1177,7 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
         preferences: Arc<SignedProposerPreferences>,
         timestamp_millis: u64,
         topic: String,
-        message_size: usize,
+        message_size: crate::MessageSize,
     ) {
         let _ = <Self as crate::observer_trait::XatuObserverTrait>::on_gossip_proposer_preferences::<
             E,
@@ -1200,9 +1212,10 @@ fn signature_hex(bytes: &[u8]) -> String {
 fn aggregate_signature_hex<E: EthSpec>(aggregate: &SignedAggregateAndProof<E>) -> String {
     match aggregate.signature_pq() {
         Ok(signature) => signature_hex(signature.as_bytes()),
-        Err(_) => aggregate
-            .signature()
-            .map_or_else(|_| String::from("0x"), |signature| signature_hex(&signature.serialize())),
+        Err(_) => aggregate.signature().map_or_else(
+            |_| String::from("0x"),
+            |signature| signature_hex(&signature.serialize()),
+        ),
     }
 }
 
@@ -1219,7 +1232,10 @@ fn aggregation_bits_hex<'a, E: EthSpec>(attestation: types::AttestationRef<'a, E
     types::map_attestation_ref!(&'a _, attestation, |att, cons| {
         // Calling the variant constructor lets the compiler infer the macro's generic parameters.
         let _ = cons(att);
-        format!("0x{}", ::hex::encode(::ssz::Encode::as_ssz_bytes(&att.aggregation_bits)))
+        format!(
+            "0x{}",
+            ::hex::encode(::ssz::Encode::as_ssz_bytes(&att.aggregation_bits))
+        )
     })
 }
 
@@ -1266,6 +1282,69 @@ impl BidFields {
             fee_recipient: message.fee_recipient,
             gas_limit: message.gas_limit,
             blob_kzg_commitment_count: message.blob_kzg_commitments.len(),
+        }
+    }
+}
+
+fn aggregate_original_data_index<E: EthSpec>(
+    attestation: types::AttestationRef<'_, E>,
+) -> Option<u64> {
+    match attestation {
+        types::AttestationRef::Gloas(attestation) => Some(attestation.data.index),
+        #[cfg(xatu_pq)]
+        types::AttestationRef::Pq(attestation) => Some(attestation.data.index),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod payload_vote_tests {
+    use super::*;
+    use types::{Attestation, ChainSpec, Checkpoint, Epoch, Hash256, MainnetEthSpec, Slot};
+
+    #[test]
+    fn original_index_uses_decoded_fork_and_preserves_raw_value() {
+        let mut spec = ChainSpec::mainnet();
+        spec.electra_fork_epoch = Some(Epoch::new(1));
+        spec.fulu_fork_epoch = None;
+        spec.gloas_fork_epoch = Some(Epoch::new(2));
+        spec.heze_fork_epoch = None;
+        #[cfg(xatu_pq)]
+        {
+            spec.pq_fork_epoch = Some(Epoch::new(3));
+        }
+        let mut slots = vec![(0, false), (32, false), (64, true)];
+        #[cfg(xatu_pq)]
+        slots.push((96, true));
+        for (slot, has_payload_vote) in slots {
+            for value in [0, 1, 2, u64::MAX] {
+                let mut attestation = Attestation::<MainnetEthSpec>::empty_for_signing(
+                    11,
+                    2,
+                    Slot::new(slot),
+                    Hash256::default(),
+                    Checkpoint {
+                        epoch: Epoch::new(0),
+                        root: Hash256::default(),
+                    },
+                    Checkpoint {
+                        epoch: Epoch::new(0),
+                        root: Hash256::default(),
+                    },
+                    false,
+                    &spec,
+                )
+                .unwrap();
+                attestation.data_mut().index = value;
+                assert_eq!(
+                    aggregate_original_data_index(attestation.to_ref()),
+                    has_payload_vote.then_some(value)
+                );
+                assert_eq!(
+                    attestation.committee_index(),
+                    Some(if slot == 0 { value } else { 11 })
+                );
+            }
         }
     }
 }
