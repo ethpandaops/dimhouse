@@ -17,6 +17,8 @@ mod observer_ffi;
 mod observer_trait;
 #[cfg(xatu_partial_columns)]
 mod partial;
+#[cfg(xatu_waggle)]
+mod waggle;
 
 use lighthouse_network::{MessageId, PeerId};
 use std::sync::Arc;
@@ -31,6 +33,8 @@ pub use partial::{
     on_data_column_completed, on_partial_data_column_received, on_partial_data_columns_published,
     CompletedVia, ReceivedPartial,
 };
+#[cfg(xatu_waggle)]
+pub use waggle::on_waggle_aggregate_and_proof;
 
 // Keep these for backwards compatibility with Lighthouse integration
 pub use chain::XatuChain;
