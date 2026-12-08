@@ -89,10 +89,10 @@ index 803e09a..ae70db3 100644
              &metrics::EXECUTION_LAYER_REQUEST_TIMES,
              &[metrics::FORKCHOICE_UPDATED],
 diff --git a/beacon_node/lighthouse_network/src/service/mod.rs b/beacon_node/lighthouse_network/src/service/mod.rs
-index 5391056..1a48f94 100644
+index 9d85d66..3f8746a 100644
 --- a/beacon_node/lighthouse_network/src/service/mod.rs
 +++ b/beacon_node/lighthouse_network/src/service/mod.rs
-@@ -141,6 +141,8 @@ pub enum NetworkEvent<E: EthSpec> {
+@@ -142,6 +142,8 @@ pub enum NetworkEvent<E: EthSpec> {
          topic: TopicHash,
          /// The message itself.
          message: PubsubMessage<E>,
@@ -101,7 +101,7 @@ index 5391056..1a48f94 100644
          /// Native object key for a later verified binding, when capture is selected.
          object_key: Option<Box<pq_measurement::bandwidth::protocol::Key>>,
          received_at: Instant,
-@@ -157,6 +159,22 @@ pub enum NetworkEvent<E: EthSpec> {
+@@ -158,6 +160,22 @@ pub enum NetworkEvent<E: EthSpec> {
          object_key: Option<Box<pq_measurement::bandwidth::protocol::Key>>,
          /// The topic that this message was sent on.
          topic: GossipTopic,
@@ -124,7 +124,7 @@ index 5391056..1a48f94 100644
      },
      /// Inform the network to send a Status to this peer.
      StatusPeer(PeerId),
-@@ -1869,12 +1887,18 @@ impl<E: EthSpec> Network<E> {
+@@ -1975,12 +1993,18 @@ impl<E: EthSpec> Network<E> {
                          } else {
                              None
                          };
@@ -143,7 +143,7 @@ index 5391056..1a48f94 100644
                              received_at,
                              received_wall,
                              decoded_bytes,
-@@ -1887,7 +1911,7 @@ impl<E: EthSpec> Network<E> {
+@@ -1993,7 +2017,7 @@ impl<E: EthSpec> Network<E> {
                  peer_id,
                  group_id,
                  message,
@@ -152,7 +152,7 @@ index 5391056..1a48f94 100644
              } => {
                  let topic = GossipTopic::decode(topic_hash.as_str())
                      .inspect_err(|error| {
-@@ -1913,6 +1937,14 @@ impl<E: EthSpec> Network<E> {
+@@ -2019,6 +2043,14 @@ impl<E: EthSpec> Network<E> {
                              //reject the message
                              self.gossipsub_mut()
                                  .report_invalid_partial(peer_id, &topic_hash);
@@ -167,7 +167,7 @@ index 5391056..1a48f94 100644
                          }
                          Ok(column) => {
                              debug!(
-@@ -1938,9 +1970,21 @@ impl<E: EthSpec> Network<E> {
+@@ -2044,9 +2076,21 @@ impl<E: EthSpec> Network<E> {
                                  object_key,
                                  column: Box::new(column),
                                  topic,
@@ -199,7 +199,7 @@ index 5060641..ffce5c3 100644
  };
 +pub use pubsub::{get_compressed_size};
 diff --git a/beacon_node/lighthouse_network/src/types/pubsub.rs b/beacon_node/lighthouse_network/src/types/pubsub.rs
-index e375a8e..09e2f2f 100644
+index f85ebd9..cec3471 100644
 --- a/beacon_node/lighthouse_network/src/types/pubsub.rs
 +++ b/beacon_node/lighthouse_network/src/types/pubsub.rs
 @@ -3,10 +3,13 @@
@@ -278,7 +278,7 @@ index e375a8e..09e2f2f 100644
          // Build the GossipsubMessage struct
          Ok(Message {
 diff --git a/beacon_node/network/src/lib.rs b/beacon_node/network/src/lib.rs
-index 1adfd2c..be57043 100644
+index c13e51d..024f2c6 100644
 --- a/beacon_node/network/src/lib.rs
 +++ b/beacon_node/network/src/lib.rs
 @@ -1,4 +1,6 @@
@@ -399,7 +399,7 @@ index 05e0515..1f7c3a4 100644
                  match &availability_processing_status {
                      AvailabilityProcessingStatus::Imported(_, hash) => {
 diff --git a/beacon_node/network/src/service.rs b/beacon_node/network/src/service.rs
-index 601780c..747c14b 100644
+index 47f1fdb..0b3397f 100644
 --- a/beacon_node/network/src/service.rs
 +++ b/beacon_node/network/src/service.rs
 @@ -57,6 +57,7 @@ use types::{
@@ -410,7 +410,7 @@ index 601780c..747c14b 100644
  
  mod tests;
  
-@@ -307,6 +308,8 @@ pub struct NetworkService<T: BeaconChainTypes> {
+@@ -336,6 +337,8 @@ pub struct NetworkService<T: BeaconChainTypes> {
      gossipsub_parameter_update: tokio::time::Interval,
      /// Provides fork specific info.
      fork_context: Arc<ForkContext>,
@@ -419,7 +419,7 @@ index 601780c..747c14b 100644
  }
  
  impl<T: BeaconChainTypes> NetworkService<T> {
-@@ -415,6 +418,27 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -444,6 +447,27 @@ impl<T: BeaconChainTypes> NetworkService<T> {
  
          // launch derived network services
  
@@ -447,15 +447,15 @@ index 601780c..747c14b 100644
          // generate the sync message channel
          let (sync_send, sync_recv) = mpsc::unbounded_channel::<SyncMessage<T::EthSpec>>();
          let network_send = network_senders.network_send();
-@@ -502,6 +526,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -532,6 +556,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
              metrics_update,
              gossipsub_parameter_update,
              fork_context,
 +            xatu_chain,
          };
  
-         let fork_digests = network_service.required_gossip_fork_digests();
-@@ -658,11 +683,13 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+         Ok((network_service, network_globals, network_senders))
+@@ -685,11 +710,13 @@ impl<T: BeaconChainTypes> NetworkService<T> {
              NetworkEvent::PubsubMessage {
                  id,
                  source,
@@ -469,7 +469,7 @@ index 601780c..747c14b 100644
                  ..
              } => {
                  match message {
-@@ -679,7 +706,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -706,7 +733,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                          self.handle_gossip(
                              id,
                              source,
@@ -479,7 +479,7 @@ index 601780c..747c14b 100644
                              object_key,
                              should_process,
                              received_at,
-@@ -692,7 +721,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -719,7 +748,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                          self.handle_gossip(
                              id,
                              source,
@@ -489,7 +489,7 @@ index 601780c..747c14b 100644
                              object_key,
                              true,
                              received_at,
-@@ -707,9 +738,39 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -734,9 +765,39 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                  column,
                  object_key,
                  topic,
@@ -529,7 +529,7 @@ index 601780c..747c14b 100644
              NetworkEvent::WaggleSubscribe {
                  topic,
                  peer_id,
-@@ -853,6 +914,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -880,6 +941,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                  self.libp2p.publish(messages);
              }
              NetworkMessage::PublishPartialColumns { messages } => {
@@ -537,7 +537,7 @@ index 601780c..747c14b 100644
                  self.libp2p.publish_partial(messages);
              }
              NetworkMessage::FetchBlockColumns {
-@@ -1577,7 +1639,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -1610,7 +1672,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
          &mut self,
          message_id: MessageId,
          peer_id: PeerId,
@@ -547,7 +547,7 @@ index 601780c..747c14b 100644
          object_key: Option<Box<pq_measurement::bandwidth::protocol::Key>>,
          should_process: bool,
          received_at: Instant,
-@@ -1591,6 +1655,163 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -1624,6 +1688,163 @@ impl<T: BeaconChainTypes> NetworkService<T> {
              .now_duration()
              .unwrap_or_default();
          let wall = received_wall.duration_since(UNIX_EPOCH).unwrap_or_default();
@@ -712,7 +712,7 @@ index 601780c..747c14b 100644
          match gossip_message {
              PubsubMessage::AggregateAndProofAttestation(aggregate_and_proof) => {
 diff --git a/beacon_node/src/cli.rs b/beacon_node/src/cli.rs
-index 5ef65c7..07babf0 100644
+index 43c6afc..77d01df 100644
 --- a/beacon_node/src/cli.rs
 +++ b/beacon_node/src/cli.rs
 @@ -261,6 +261,24 @@ pub fn cli_app() -> Command {
@@ -760,7 +760,7 @@ index 3d8a25e..cd1e970 100644
 +    }
 +}
 diff --git a/lighthouse/src/main.rs b/lighthouse/src/main.rs
-index 0317bd2..4a6e564 100644
+index f653183..961632e 100644
 --- a/lighthouse/src/main.rs
 +++ b/lighthouse/src/main.rs
 @@ -421,6 +421,22 @@ fn main() {
