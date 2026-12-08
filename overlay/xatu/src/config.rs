@@ -21,6 +21,8 @@ pub struct XatuConfig {
     pub outputs: Option<Vec<XatuOutput>>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "ntpServer")]
     pub ntp_server: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "metricsAddr")]
+    pub metrics_addr: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ethereum: Option<EthereumConfig>,
 }
@@ -58,6 +60,8 @@ pub struct FullConfig {
     pub outputs: Vec<XatuOutput>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "ntpServer")]
     pub ntp_server: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "metricsAddr")]
+    pub metrics_addr: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ethereum: Option<EthereumConfig>,
 }
@@ -122,6 +126,8 @@ pub struct XatuProcessorConfig {
 pub struct FullConfigWithRuntime {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub log_level: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metrics_addr: Option<String>,
     pub processor: XatuProcessorConfig,
 }
 
@@ -133,6 +139,7 @@ impl XatuConfig {
             name: None,
             outputs: None,
             ntp_server: None,
+            metrics_addr: None,
             ethereum: None,
         }
     }
@@ -161,6 +168,7 @@ impl XatuConfig {
             node,
             outputs: self.outputs.clone().unwrap_or_default(),
             ntp_server: self.ntp_server.clone(),
+            metrics_addr: self.metrics_addr.clone(),
             ethereum: self.ethereum.clone(),
         }
     }
