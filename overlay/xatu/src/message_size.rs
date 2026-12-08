@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum MessageSizeSource {
     SnappyCache,
     DecompressedFallback,
+    WaggleReassembled,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -26,6 +27,15 @@ impl MessageSize {
             } else {
                 MessageSizeSource::DecompressedFallback
             }),
+        }
+    }
+
+    pub fn waggle_reassembled(uncompressed: usize) -> Self {
+        Self {
+            legacy: uncompressed,
+            compressed: None,
+            uncompressed: u32::try_from(uncompressed).ok(),
+            source: Some(MessageSizeSource::WaggleReassembled),
         }
     }
 }
@@ -59,6 +69,19 @@ mod tests {
         assert_eq!(size.compressed, None);
         assert_eq!(size.uncompressed, Some(100));
         assert_eq!(size.source, Some(MessageSizeSource::DecompressedFallback));
+    }
+
+    #[test]
+    fn waggle_reassembled_size() {
+        let size = MessageSize::waggle_reassembled(100);
+        assert_eq!(size.legacy, 100);
+        assert_eq!(size.compressed, None);
+        assert_eq!(size.uncompressed, Some(100));
+        assert_eq!(size.source, Some(MessageSizeSource::WaggleReassembled));
+        assert_eq!(
+            serde_json::to_string(&size.source).unwrap(),
+            r#""waggle_reassembled""#
+        );
     }
 
     #[test]

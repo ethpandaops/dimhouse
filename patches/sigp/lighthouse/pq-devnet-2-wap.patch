@@ -709,6 +709,24 @@ index 47f1fdb..b12ab49 100644
          let wall_ns = u64::try_from(wall.as_nanos()).unwrap_or(u64::MAX);
          match gossip_message {
              PubsubMessage::AggregateAndProofAttestation(aggregate_and_proof) => {
+diff --git a/beacon_node/network/src/waggle_handlers/aggregate.rs b/beacon_node/network/src/waggle_handlers/aggregate.rs
+index 7cc3f99..cf4d50e 100644
+--- a/beacon_node/network/src/waggle_handlers/aggregate.rs
++++ b/beacon_node/network/src/waggle_handlers/aggregate.rs
+@@ -1590,6 +1590,13 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
+         };
+         let signed_aggregate =
+             SignedAggregateHeader::clone(signed_header).into_signed_aggregate_and_proof(proof);
++        xatu::on_waggle_aggregate_and_proof(
++            id,
++            peer_id,
++            &signed_aggregate,
++            self.fork_digest,
++            self.slot_clock.now_duration().unwrap_or_default(),
++        );
+         let measurement = aggregate.reception.take().and_then(|reception| {
+             let received = pq_measurement::point()?;
+             let metadata =
 diff --git a/beacon_node/src/cli.rs b/beacon_node/src/cli.rs
 index 43c6afc..77d01df 100644
 --- a/beacon_node/src/cli.rs

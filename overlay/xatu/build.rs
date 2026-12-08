@@ -35,6 +35,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("cargo:rustc-cfg=xatu_pq");
     }
 
+    // Lighthouse's pq-devnet-2-waggle branches disseminate PQ aggregates over waggle instead of gossipsub.
+    println!("cargo:rustc-check-cfg=cfg(xatu_waggle)");
+    let topics_src =
+        Path::new(&manifest_dir).join("../beacon_node/lighthouse_network/src/types/topics.rs");
+    if fs::read_to_string(&topics_src).is_ok_and(|src| src.contains("WaggleKind")) {
+        println!("cargo:rustc-cfg=xatu_waggle");
+    }
+
     // Use platform-appropriate library extension
     let lib_ext = if cfg!(target_os = "macos") {
         "dylib"
