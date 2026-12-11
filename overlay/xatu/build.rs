@@ -19,6 +19,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("cargo:rustc-cfg=xatu_bid_superstruct");
     }
 
+    // Heze lighthouse makes ExecutionPayloadEnvelope a fork superstruct read through getters.
+    println!("cargo:rustc-check-cfg=cfg(xatu_envelope_superstruct)");
+    let envelope_src = Path::new(&manifest_dir)
+        .join("../consensus/types/src/execution/execution_payload_envelope.rs");
+    if fs::read_to_string(&envelope_src).is_ok_and(|src| src.contains("ExecutionPayloadEnvelopeRef")) {
+        println!("cargo:rustc-cfg=xatu_envelope_superstruct");
+    }
+
     // Partial data column capture needs the fork-aware partial types (release-v8.3.0 onwards).
     println!("cargo:rustc-check-cfg=cfg(xatu_partial_columns)");
     let partial_src = Path::new(&manifest_dir)
