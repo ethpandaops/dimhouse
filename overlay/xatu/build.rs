@@ -27,6 +27,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("cargo:rustc-cfg=xatu_envelope_superstruct");
     }
 
+    // Later Heze lighthouse also makes SignedExecutionPayloadEnvelope a superstruct, with `message()`.
+    println!("cargo:rustc-check-cfg=cfg(xatu_signed_envelope_superstruct)");
+    let signed_envelope_src = Path::new(&manifest_dir)
+        .join("../consensus/types/src/execution/signed_execution_payload_envelope.rs");
+    if fs::read_to_string(&signed_envelope_src)
+        .is_ok_and(|src| src.contains("SignedExecutionPayloadEnvelopeGloas"))
+    {
+        println!("cargo:rustc-cfg=xatu_signed_envelope_superstruct");
+    }
+
     // Partial data column capture needs the fork-aware partial types (release-v8.3.0 onwards).
     println!("cargo:rustc-check-cfg=cfg(xatu_partial_columns)");
     let partial_src = Path::new(&manifest_dir)
