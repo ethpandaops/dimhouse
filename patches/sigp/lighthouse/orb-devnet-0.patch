@@ -48,7 +48,7 @@ index c3f923b..744bca2 100644
              Ok(()) => {
                  let mut state = self.state.write().await;
 diff --git a/beacon_node/execution_layer/src/lib.rs b/beacon_node/execution_layer/src/lib.rs
-index 9da9c40..47c01ce 100644
+index 07fc6f8..4dbeba6 100644
 --- a/beacon_node/execution_layer/src/lib.rs
 +++ b/beacon_node/execution_layer/src/lib.rs
 @@ -67,6 +67,12 @@ mod payload_status;
@@ -64,7 +64,7 @@ index 9da9c40..47c01ce 100644
  /// Indicates the default jwt authenticated execution endpoint.
  pub const DEFAULT_EXECUTION_ENDPOINT: &str = "http://localhost:8551/";
  
-@@ -1447,6 +1453,11 @@ impl<E: EthSpec> ExecutionLayer<E> {
+@@ -1446,6 +1452,11 @@ impl<E: EthSpec> ExecutionLayer<E> {
          &self,
          new_payload_request: NewPayloadRequest<'_, E>,
      ) -> Result<PayloadStatus, Error> {
@@ -76,7 +76,7 @@ index 9da9c40..47c01ce 100644
          let _timer = metrics::start_timer_vec(
              &metrics::EXECUTION_LAYER_REQUEST_TIMES,
              &[metrics::NEW_PAYLOAD],
-@@ -1562,6 +1573,11 @@ impl<E: EthSpec> ExecutionLayer<E> {
+@@ -1561,6 +1572,11 @@ impl<E: EthSpec> ExecutionLayer<E> {
          head_payload_status: fork_choice::PayloadStatus,
          custody_columns: &[ColumnIndex],
      ) -> Result<PayloadStatus, Error> {
@@ -89,10 +89,10 @@ index 9da9c40..47c01ce 100644
              &metrics::EXECUTION_LAYER_REQUEST_TIMES,
              &[metrics::FORKCHOICE_UPDATED],
 diff --git a/beacon_node/lighthouse_network/src/service/mod.rs b/beacon_node/lighthouse_network/src/service/mod.rs
-index 6f61e56..c8c6df5 100644
+index 5d64684..cbff4b9 100644
 --- a/beacon_node/lighthouse_network/src/service/mod.rs
 +++ b/beacon_node/lighthouse_network/src/service/mod.rs
-@@ -108,6 +108,8 @@ pub enum NetworkEvent<E: EthSpec> {
+@@ -106,6 +106,8 @@ pub enum NetworkEvent<E: EthSpec> {
          topic: TopicHash,
          /// The message itself.
          message: PubsubMessage<E>,
@@ -101,7 +101,7 @@ index 6f61e56..c8c6df5 100644
      },
      /// A partial data column sidecar received via gossipsub partial protocol.
      PartialDataColumnSidecar {
-@@ -117,6 +119,22 @@ pub enum NetworkEvent<E: EthSpec> {
+@@ -115,6 +117,22 @@ pub enum NetworkEvent<E: EthSpec> {
          column: Box<PartialDataColumn<E>>,
          /// The topic that this message was sent on.
          topic: GossipTopic,
@@ -124,10 +124,10 @@ index 6f61e56..c8c6df5 100644
      },
      /// Inform the network to send a Status to this peer.
      StatusPeer(PeerId),
-@@ -1398,12 +1416,18 @@ impl<E: EthSpec> Network<E> {
-                         );
-                     }
-                     Ok(msg) => {
+@@ -1559,12 +1577,18 @@ impl<E: EthSpec> Network<E> {
+                                 || msg.signed_vote_root(),
+                             );
+                         }
 +                        // Get the compressed size from our cache, or fall back to decompressed size
 +                        let message_size =
 +                            crate::types::get_compressed_size(&gs_msg.topic, &gs_msg.data)
@@ -143,7 +143,7 @@ index 6f61e56..c8c6df5 100644
                          });
                      }
                  }
-@@ -1413,7 +1437,7 @@ impl<E: EthSpec> Network<E> {
+@@ -1574,7 +1598,7 @@ impl<E: EthSpec> Network<E> {
                  peer_id,
                  group_id,
                  message,
@@ -152,7 +152,7 @@ index 6f61e56..c8c6df5 100644
              } => {
                  let topic = GossipTopic::decode(topic_hash.as_str())
                      .inspect_err(|error| {
-@@ -1439,6 +1463,14 @@ impl<E: EthSpec> Network<E> {
+@@ -1600,6 +1624,14 @@ impl<E: EthSpec> Network<E> {
                              //reject the message
                              self.gossipsub_mut()
                                  .report_invalid_partial(peer_id, &topic_hash);
@@ -167,7 +167,7 @@ index 6f61e56..c8c6df5 100644
                          }
                          Ok(column) => {
                              debug!(
-@@ -1453,9 +1485,21 @@ impl<E: EthSpec> Network<E> {
+@@ -1614,9 +1646,21 @@ impl<E: EthSpec> Network<E> {
                                  source: peer_id,
                                  column: Box::new(column),
                                  topic,
@@ -190,20 +190,20 @@ index 6f61e56..c8c6df5 100644
              }
              Event::Subscribed {
 diff --git a/beacon_node/lighthouse_network/src/types/mod.rs b/beacon_node/lighthouse_network/src/types/mod.rs
-index 155d4fd..bb8ecab 100644
+index c799d0b..5f7de8f 100644
 --- a/beacon_node/lighthouse_network/src/types/mod.rs
 +++ b/beacon_node/lighthouse_network/src/types/mod.rs
-@@ -22,3 +22,4 @@ pub use topics::{
+@@ -23,3 +23,4 @@ pub use topics::{
      GossipEncoding, GossipKind, GossipTopic, TopicConfig, all_topics_at_fork,
-     core_topics_to_subscribe, is_fork_non_core_topic, subnet_from_topic_hash,
+     core_topics_to_subscribe, is_fork_non_core_topic, is_removed_in_pq, subnet_from_topic_hash,
  };
 +pub use pubsub::{get_compressed_size};
 diff --git a/beacon_node/lighthouse_network/src/types/pubsub.rs b/beacon_node/lighthouse_network/src/types/pubsub.rs
-index ab4b201..ee96c1e 100644
+index 8be1a56..79c1830 100644
 --- a/beacon_node/lighthouse_network/src/types/pubsub.rs
 +++ b/beacon_node/lighthouse_network/src/types/pubsub.rs
-@@ -3,10 +3,13 @@
- use super::partial::{PARTIAL_COLUMNS_VERSION_BYTE_FULU, PARTIAL_COLUMNS_VERSION_BYTE_GLOAS};
+@@ -4,10 +4,13 @@ use super::partial::{PARTIAL_COLUMNS_VERSION_BYTE_FULU, PARTIAL_COLUMNS_VERSION_
+ use crate::types::topics::is_removed_in_pq;
  use crate::types::{GossipEncoding, GossipKind, GossipTopic};
  use libp2p::gossipsub::{DataTransform, Message, RawMessage, TopicHash};
 +use parking_lot::Mutex;
@@ -216,8 +216,8 @@ index ab4b201..ee96c1e 100644
 +use std::sync::{Arc, LazyLock};
  use types::{
      AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas,
-     CellBitmap, DataColumnSidecar, DataColumnSubnetId, EthSpec, ForkContext, ForkVersionDecode,
-@@ -61,6 +64,47 @@ pub enum PubsubMessage<E: EthSpec> {
+     AttesterSlashingPq, CellBitmap, DataColumnSidecar, DataColumnSubnetId, EthSpec, ForkContext,
+@@ -76,6 +79,47 @@ pub enum PubsubMessage<E: EthSpec> {
      LightClientOptimisticUpdate(Box<LightClientOptimisticUpdate<E>>),
  }
  
@@ -265,7 +265,7 @@ index ab4b201..ee96c1e 100644
  /// A message published via the partial gossipsub protocol.
  #[derive(Debug, Clone, PartialEq)]
  pub enum PubsubPartialMessage<E: EthSpec> {
-@@ -122,6 +166,11 @@ impl DataTransform for SnappyTransform {
+@@ -137,6 +181,11 @@ impl DataTransform for SnappyTransform {
  
          let mut decoder = Decoder::new();
          let decompressed_data = decoder.decompress_vec(&raw_message.data)?;
@@ -278,7 +278,7 @@ index ab4b201..ee96c1e 100644
          // Build the GossipsubMessage struct
          Ok(Message {
 diff --git a/beacon_node/network/src/lib.rs b/beacon_node/network/src/lib.rs
-index 2f526ac..d1d1de5 100644
+index 30e2d76..ddf5410 100644
 --- a/beacon_node/network/src/lib.rs
 +++ b/beacon_node/network/src/lib.rs
 @@ -1,4 +1,6 @@
@@ -289,10 +289,10 @@ index 2f526ac..d1d1de5 100644
  
  mod metrics;
 diff --git a/beacon_node/network/src/network_beacon_processor/gossip_methods.rs b/beacon_node/network/src/network_beacon_processor/gossip_methods.rs
-index 30db25b..6a6959f 100644
+index 094fc54..80fd5bc 100644
 --- a/beacon_node/network/src/network_beacon_processor/gossip_methods.rs
 +++ b/beacon_node/network/src/network_beacon_processor/gossip_methods.rs
-@@ -1015,6 +1015,8 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1102,6 +1102,8 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
              }
          }
  
@@ -301,7 +301,7 @@ index 30db25b..6a6959f 100644
          let result = self
              .chain
              .process_gossip_data_columns(vec![verified_data_column], || Ok(()))
-@@ -1079,6 +1081,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1166,6 +1168,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
      ) -> PartialGossipOutcome {
          let block_root = *column.block_root();
          let index = *column.index();
@@ -309,7 +309,7 @@ index 30db25b..6a6959f 100644
  
          let result = self
              .chain
-@@ -1117,7 +1120,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1204,7 +1207,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                  }
  
                  let verified_header = column.header().cloned();
@@ -318,7 +318,7 @@ index 30db25b..6a6959f 100644
                      .await;
                  (PartialGossipOutcome::Accept, Some((slot, verified_header)))
              }
-@@ -1133,11 +1136,13 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1220,11 +1223,13 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
              }
              PartialColumnVerificationResult::ErrWithValidHeader { header, err } => {
                  let slot = header.as_header().slot();
@@ -332,7 +332,7 @@ index 30db25b..6a6959f 100644
                  let outcome =
                      self.handle_partial_verification_error(peer_id, err, block_root, index, topic);
                  (outcome, None)
-@@ -1379,8 +1384,9 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1475,8 +1480,9 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
      /// (the Fulu assembler or the Gloas pending payload cache) via `process_gossip_partial_data_column`.
      async fn process_gossip_verified_partial_data_column(
          self: &Arc<Self>,
@@ -343,7 +343,7 @@ index 30db25b..6a6959f 100644
      ) {
          let processing_start_time = Instant::now();
          let slot = verified_partial.slot();
-@@ -1393,10 +1399,25 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1489,10 +1495,25 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
              .chain
              .process_gossip_partial_data_column(verified_partial)
              .await;
@@ -370,10 +370,10 @@ index 30db25b..6a6959f 100644
                      debug!(
                          %block_root,
 diff --git a/beacon_node/network/src/network_beacon_processor/mod.rs b/beacon_node/network/src/network_beacon_processor/mod.rs
-index d7369cf..eace6e0 100644
+index c149dc2..b4aaaf0 100644
 --- a/beacon_node/network/src/network_beacon_processor/mod.rs
 +++ b/beacon_node/network/src/network_beacon_processor/mod.rs
-@@ -1009,6 +1009,13 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1065,6 +1065,13 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
          let custody_columns = self.chain.custody_context.sampling_columns_for_epoch(epoch);
          let self_cloned = self.clone();
          let publish_fn = move |columns: Vec<KzgVerifiedCustodyDataColumn<T::EthSpec>>| {
@@ -387,7 +387,7 @@ index d7369cf..eace6e0 100644
              if publish_blobs {
                  self_cloned.publish_data_columns_gradually(
                      columns.into_iter().map(|c| c.clone_arc()).collect(),
-@@ -1215,6 +1222,13 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+@@ -1271,6 +1278,13 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
  
          match result {
              Ok(Some((availability_processing_status, data_columns_to_publish))) => {
@@ -402,7 +402,7 @@ index d7369cf..eace6e0 100644
                  match &availability_processing_status {
                      AvailabilityProcessingStatus::Imported(imported_slot, imported_root) => {
 diff --git a/beacon_node/network/src/service.rs b/beacon_node/network/src/service.rs
-index 2786acc..8d2c64a 100644
+index 4baf170..5838768 100644
 --- a/beacon_node/network/src/service.rs
 +++ b/beacon_node/network/src/service.rs
 @@ -50,6 +50,7 @@ use types::{
@@ -413,7 +413,7 @@ index 2786acc..8d2c64a 100644
  
  mod tests;
  
-@@ -235,6 +236,8 @@ pub struct NetworkService<T: BeaconChainTypes> {
+@@ -307,6 +308,8 @@ pub struct NetworkService<T: BeaconChainTypes> {
      gossipsub_parameter_update: tokio::time::Interval,
      /// Provides fork specific info.
      fork_context: Arc<ForkContext>,
@@ -422,7 +422,7 @@ index 2786acc..8d2c64a 100644
  }
  
  impl<T: BeaconChainTypes> NetworkService<T> {
-@@ -343,6 +346,27 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -415,6 +418,27 @@ impl<T: BeaconChainTypes> NetworkService<T> {
  
          // launch derived network services
  
@@ -450,7 +450,7 @@ index 2786acc..8d2c64a 100644
          // generate the sync message channel
          let (sync_send, sync_recv) = mpsc::unbounded_channel::<SyncMessage<T::EthSpec>>();
          let network_send = network_senders.network_send();
-@@ -407,6 +431,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -479,6 +503,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
              metrics_update,
              gossipsub_parameter_update,
              fork_context,
@@ -458,7 +458,7 @@ index 2786acc..8d2c64a 100644
          };
  
          Ok((network_service, network_globals, network_senders))
-@@ -559,8 +584,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -631,8 +656,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
              NetworkEvent::PubsubMessage {
                  id,
                  source,
@@ -469,7 +469,7 @@ index 2786acc..8d2c64a 100644
              } => {
                  match message {
                      // attestation information gets processed in the attestation service
-@@ -573,11 +599,18 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -645,11 +671,18 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                              Subnet::Attestation(subnet_id),
                              &attestation.data,
                          );
@@ -490,7 +490,7 @@ index 2786acc..8d2c64a 100644
                      }
                  }
              }
-@@ -585,9 +618,39 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -657,9 +690,39 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                  source,
                  column,
                  topic,
@@ -530,7 +530,7 @@ index 2786acc..8d2c64a 100644
              NetworkEvent::NewListenAddr(multiaddr) => {
                  self.network_globals
                      .listen_multiaddrs
-@@ -687,6 +750,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -774,6 +837,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                  self.libp2p.publish(messages);
              }
              NetworkMessage::PublishPartialColumns { messages } => {
@@ -538,7 +538,7 @@ index 2786acc..8d2c64a 100644
                  self.libp2p.publish_partial(messages);
              }
              NetworkMessage::FetchBlockColumns {
-@@ -1419,7 +1483,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -1521,7 +1585,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
          &mut self,
          message_id: MessageId,
          peer_id: PeerId,
@@ -548,7 +548,7 @@ index 2786acc..8d2c64a 100644
          should_process: bool,
      ) {
          let seen_timestamp = self
-@@ -1427,6 +1493,130 @@ impl<T: BeaconChainTypes> NetworkService<T> {
+@@ -1529,6 +1595,189 @@ impl<T: BeaconChainTypes> NetworkService<T> {
              .slot_clock
              .now_duration()
              .unwrap_or_default();
@@ -672,6 +672,65 @@ index 2786acc..8d2c64a 100644
 +                        debug!("Xatu error processing proposer preferences: {}", e);
 +                    }
 +                }
++                PubsubMessage::AttestationPq(subnet_attestation) => {
++                    if let ObserverResult::Error(e) = xatu_chain.process_gossip_attestation_pq(
++                        message_id.clone(),
++                        peer_id,
++                        Arc::new(subnet_attestation.1.clone()),
++                        subnet_attestation.0,
++                        should_process,
++                        seen_timestamp,
++                        topic.to_string(),
++                        message_size,
++                    ) {
++                        debug!("Xatu error processing attestation: {}", e);
++                    }
++                }
++                PubsubMessage::ExecutionPayloadBidPq(bid) => {
++                    if let ObserverResult::Error(e) = xatu_chain
++                        .process_gossip_execution_payload_bid_pq(
++                            message_id.clone(),
++                            peer_id,
++                            Some(self.network_globals.client(&peer_id).to_string()),
++                            bid.clone().into(),
++                            seen_timestamp,
++                            topic.to_string(),
++                            message_size,
++                        )
++                    {
++                        debug!("Xatu error processing execution payload bid: {}", e);
++                    }
++                }
++                PubsubMessage::PayloadAttestationPq(message) => {
++                    if let ObserverResult::Error(e) = xatu_chain
++                        .process_gossip_payload_attestation_message_pq(
++                            message_id.clone(),
++                            peer_id,
++                            Some(self.network_globals.client(&peer_id).to_string()),
++                            message.clone().into(),
++                            seen_timestamp,
++                            topic.to_string(),
++                            message_size,
++                        )
++                    {
++                        debug!("Xatu error processing payload attestation: {}", e);
++                    }
++                }
++                PubsubMessage::ProposerPreferencesPq(preferences) => {
++                    if let ObserverResult::Error(e) = xatu_chain
++                        .process_gossip_proposer_preferences_pq(
++                            message_id.clone(),
++                            peer_id,
++                            Some(self.network_globals.client(&peer_id).to_string()),
++                            preferences.clone(),
++                            seen_timestamp,
++                            topic.to_string(),
++                            message_size,
++                        )
++                    {
++                        debug!("Xatu error processing proposer preferences: {}", e);
++                    }
++                }
 +                _ => {}
 +            }
 +        }
@@ -680,7 +739,7 @@ index 2786acc..8d2c64a 100644
              PubsubMessage::AggregateAndProofAttestation(aggregate_and_proof) => self
                  .handle_beacon_processor_send_result(
 diff --git a/beacon_node/src/cli.rs b/beacon_node/src/cli.rs
-index 467ed4b..f2ab062 100644
+index e34a869..c0a2b03 100644
 --- a/beacon_node/src/cli.rs
 +++ b/beacon_node/src/cli.rs
 @@ -261,6 +261,24 @@ pub fn cli_app() -> Command {
@@ -728,10 +787,10 @@ index 3d8a25e..cd1e970 100644
 +    }
 +}
 diff --git a/lighthouse/src/main.rs b/lighthouse/src/main.rs
-index 5a403d7..4c9ce52 100644
+index 43bf5c7..17e497b 100644
 --- a/lighthouse/src/main.rs
 +++ b/lighthouse/src/main.rs
-@@ -421,6 +421,22 @@ fn main() {
+@@ -420,6 +420,22 @@ fn main() {
  
      let matches = cli.get_matches();
  
