@@ -257,4 +257,110 @@ impl<E: EthSpec> XatuChain<E> {
         }
         ObserverResult::Ok
     }
+
+    /// Process a gossip attestation with an XMSS signature
+    #[cfg(xatu_pq_gossip_types)]
+    pub fn process_gossip_attestation_pq(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        attestation: Arc<types::SingleAttestationPq>,
+        subnet_id: types::SubnetId,
+        should_process: bool,
+        timestamp: std::time::Duration,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        if let Some(exporter) = &self.exporter {
+            exporter.on_gossip_attestation_pq(
+                message_id,
+                peer_id,
+                attestation,
+                subnet_id,
+                should_process,
+                timestamp.as_millis() as u64,
+                topic,
+                message_size,
+            );
+        }
+        ObserverResult::Ok
+    }
+
+    /// Process a gossip ePBS execution payload bid with an XMSS signature
+    #[cfg(xatu_pq_gossip_types)]
+    pub fn process_gossip_execution_payload_bid_pq(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        client: Option<String>,
+        bid: Arc<types::SignedExecutionPayloadBidPq<E>>,
+        timestamp: std::time::Duration,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        if let Some(exporter) = &self.exporter {
+            exporter.on_gossip_execution_payload_bid_pq(
+                message_id,
+                peer_id,
+                client,
+                bid,
+                timestamp.as_millis() as u64,
+                topic,
+                message_size,
+            );
+        }
+        ObserverResult::Ok
+    }
+
+    /// Process a gossip ePBS payload attestation message (PTC vote) with an XMSS signature
+    #[cfg(xatu_pq_gossip_types)]
+    pub fn process_gossip_payload_attestation_message_pq(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        client: Option<String>,
+        message: Arc<types::PayloadAttestationMessagePq>,
+        timestamp: std::time::Duration,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        if let Some(exporter) = &self.exporter {
+            exporter.on_gossip_payload_attestation_message_pq(
+                message_id,
+                peer_id,
+                client,
+                message,
+                timestamp.as_millis() as u64,
+                topic,
+                message_size,
+            );
+        }
+        ObserverResult::Ok
+    }
+
+    /// Process a gossip ePBS proposer preferences message with an XMSS signature
+    #[cfg(xatu_pq_gossip_types)]
+    pub fn process_gossip_proposer_preferences_pq(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        client: Option<String>,
+        preferences: Arc<types::SignedProposerPreferencesPq>,
+        timestamp: std::time::Duration,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        if let Some(exporter) = &self.exporter {
+            exporter.on_gossip_proposer_preferences_pq(
+                message_id,
+                peer_id,
+                client,
+                preferences,
+                timestamp.as_millis() as u64,
+                topic,
+                message_size,
+            );
+        }
+        ObserverResult::Ok
+    }
 }
