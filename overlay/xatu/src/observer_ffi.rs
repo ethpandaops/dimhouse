@@ -724,14 +724,29 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             envelope.beacon_block_root(),
             envelope.payload(),
         );
-        #[cfg(all(not(xatu_pq), xatu_envelope_superstruct))]
+        #[cfg(all(not(xatu_pq), xatu_signed_envelope_superstruct))]
+        let (slot, builder_index, beacon_block_root, payload) = (
+            envelope.message().slot(),
+            envelope.message().builder_index(),
+            envelope.message().beacon_block_root(),
+            envelope.payload(),
+        );
+        #[cfg(all(
+            not(xatu_pq),
+            xatu_envelope_superstruct,
+            not(xatu_signed_envelope_superstruct)
+        ))]
         let (slot, builder_index, beacon_block_root, payload) = (
             envelope.message.slot(),
             envelope.message.builder_index(),
             envelope.message.beacon_block_root(),
             envelope.message.payload(),
         );
-        #[cfg(all(not(xatu_pq), not(xatu_envelope_superstruct)))]
+        #[cfg(all(
+            not(xatu_pq),
+            not(xatu_envelope_superstruct),
+            not(xatu_signed_envelope_superstruct)
+        ))]
         let (slot, builder_index, beacon_block_root, payload) = (
             envelope.message.slot(),
             envelope.message.builder_index,
