@@ -4,12 +4,16 @@
 A devnet's network name is <class>-<dir>: <class> is the repository
 ethpandaops/<class>-devnets without "-devnets", and <dir> is a directory under
 kubernetes/ there. A <dir> that already starts with <class>- is the network
-name as is (pk-devnets/kubernetes/pk-devnet-0 is pk-devnet-0). Branch
+name as is (pk-devnets/kubernetes/pk-devnet-0 is pk-devnet-0). The exception is
+ethpandaops/ethereum-devnets, which holds every family in one repository:
+networks/<family>/<name>/network.yaml there is the network <family>-<name>. Its
+pilot family tests that repository's own tooling and gets no branches. Branch
 <network> holds what that devnet's dimhouse is built from, and docker.yml
 publishes ethpandaops/dimhouse:<network> from it.
 
 For each network without a branch, the Lighthouse image in the devnet's
-ansible/inventories/<dir>/group_vars/all/images.yaml is resolved to a source
+ansible/inventories/<dir>/group_vars/all/images.yaml (network.yaml in
+ethereum-devnets) is resolved to a source
 repository and ref through ethpandaops/eth-client-docker-image-builder, and the
 dimhouse patch and overlay are applied to that source. When they apply, branch
 <network> is pushed (this checkout's HEAD plus network.env and the patch) and
@@ -35,6 +39,8 @@ import yaml
 
 ORG = "ethpandaops"
 EXCLUDED_REPOS = {"template-devnets"}
+MONOREPO = "ethereum-devnets"
+EXCLUDED_FAMILIES = {"pilot"}
 BUILDER = "ethpandaops/eth-client-docker-image-builder"
 ROOT = Path(__file__).resolve().parent.parent
 REPO = os.environ.get("GITHUB_REPOSITORY", "ethpandaops/dimhouse")
@@ -80,11 +86,14 @@ def git(*args, cwd=None, check=True):
 
 
 def discover():
-    """Yields (network, devnet repo, dir) for every devnet under kubernetes/."""
+    """Yields (network, devnet repo, dir) for every devnet."""
     repos = api(f"/orgs/{ORG}/repos?per_page=100&type=all")
     for repo in sorted(repos, key=lambda r: r["name"]):
         name = repo["name"]
         if not name.endswith("-devnets") or repo["archived"] or name in EXCLUDED_REPOS:
+            continue
+        if name == MONOREPO:
+            yield from discover_monorepo()
             continue
         entries = api(f"/repos/{ORG}/{name}/contents/kubernetes") or []
         cls = name.removesuffix("-devnets")
@@ -95,12 +104,26 @@ def discover():
                 yield network, name, dirname
 
 
+def discover_monorepo():
+    """Yields (network, repo, dir) for every networks/<family>/<name>/network.yaml."""
+    tree = api(f"/repos/{ORG}/{MONOREPO}/git/trees/HEAD?recursive=1")
+    if tree is None or tree["truncated"]:
+        raise RuntimeError(f"could not list every file of {ORG}/{MONOREPO}")
+    for path in sorted(e["path"] for e in tree["tree"]):
+        match = re.fullmatch(r"(networks/([^/]+)/([^/]+))/network\.yaml", path)
+        if match and match[2] not in EXCLUDED_FAMILIES:
+            yield f"{match[2]}-{match[3]}", MONOREPO, match[1]
+
+
 def lighthouse_image(repo, dirname):
-    path = f"ansible/inventories/{dirname}/group_vars/all/images.yaml"
+    if repo == MONOREPO:
+        path, key = f"{dirname}/network.yaml", "images"
+    else:
+        path, key = f"ansible/inventories/{dirname}/group_vars/all/images.yaml", "default_ethereum_client_images"
     text = api(f"/repos/{ORG}/{repo}/contents/{path}", raw=True)
     if text is None:
         raise Skip(f"no {path}")
-    images = (yaml.safe_load(text) or {}).get("default_ethereum_client_images") or {}
+    images = (yaml.safe_load(text) or {}).get(key) or {}
     if not images.get("lighthouse"):
         raise Skip("runs no Lighthouse")
     return images["lighthouse"]
