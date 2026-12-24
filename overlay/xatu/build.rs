@@ -49,8 +49,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rustc-check-cfg=cfg(xatu_pq)");
     let attestation_src =
         Path::new(&manifest_dir).join("../consensus/types/src/attestation/attestation.rs");
-    if fs::read_to_string(&attestation_src).is_ok_and(|src| src.contains("SingleAttestationPq")) {
+    let attestation_src = fs::read_to_string(&attestation_src).unwrap_or_default();
+    if attestation_src.contains("SingleAttestationPq") {
         println!("cargo:rustc-cfg=xatu_pq");
+    }
+
+    // Izar lighthouse keeps the gossip message types and adds separate XMSS-signed `*Izar` types.
+    println!("cargo:rustc-check-cfg=cfg(xatu_izar_gossip_types)");
+    if attestation_src.contains("pub struct SingleAttestationIzar") {
+        println!("cargo:rustc-cfg=xatu_izar_gossip_types");
     }
 
     // Use platform-appropriate library extension
