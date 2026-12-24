@@ -145,6 +145,59 @@ pub trait Xatu<E: EthSpec>: Send + Sync {
         topic: String,
         message_size: usize,
     );
+
+    /// Called when an attestation with an XMSS signature is received via gossip
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_attestation_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        attestation: Arc<types::SingleAttestationIzar>,
+        subnet_id: types::SubnetId,
+        should_process: bool,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    );
+
+    /// Called when an execution payload bid with an XMSS signature is received via gossip
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_execution_payload_bid_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        client: Option<String>,
+        bid: Arc<types::SignedExecutionPayloadBidIzar<E>>,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    );
+
+    /// Called when a payload attestation message with an XMSS signature is received via gossip
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_payload_attestation_message_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        client: Option<String>,
+        message: Arc<types::PayloadAttestationMessageIzar>,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    );
+
+    /// Called when proposer preferences with an XMSS signature are received via gossip
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_proposer_preferences_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        client: Option<String>,
+        preferences: Arc<types::SignedProposerPreferencesIzar>,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    );
 }
 
 /// Result type for observer processing

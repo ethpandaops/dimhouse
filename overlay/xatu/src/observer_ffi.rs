@@ -14,6 +14,11 @@ use types::{
     SignedAggregateAndProof, SignedBeaconBlock, SignedExecutionPayloadBid,
     SignedExecutionPayloadEnvelope, SignedProposerPreferences, SingleAttestation, SubnetId,
 };
+#[cfg(xatu_izar_gossip_types)]
+use types::{
+    PayloadAttestationMessageIzar, SignedExecutionPayloadBidIzar, SignedProposerPreferencesIzar,
+    SingleAttestationIzar,
+};
 
 pub struct XatuObserver {
     initialized: Arc<AtomicBool>,
@@ -261,6 +266,276 @@ impl XatuObserver {
     }
 }
 
+impl XatuObserver {
+    #[allow(clippy::too_many_arguments)]
+    fn attestation_event(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        data: &types::AttestationData,
+        committee_index: u64,
+        attester_index: u64,
+        signature: String,
+        subnet_id: SubnetId,
+        should_process: bool,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        let beacon_block_root = data.beacon_block_root;
+        debug!(
+            "Xatu FFI: Received gossip attestation - subnet: {}, beacon_block_root: 0x{}, message_id: {:?}",
+            *subnet_id,
+            hex::encode(&beacon_block_root.0[..8]),
+            message_id
+        );
+
+        if !self.initialized.load(Ordering::Relaxed) {
+            warn!("Xatu FFI: Not initialized yet, skipping attestation");
+            return ObserverResult::Ok;
+        }
+
+        let slot = data.slot;
+        let slot_u64 = slot.as_u64();
+
+        // Get network info for epoch calculation
+        let network_info = match self.network_info.as_ref() {
+            Some(info) => info,
+            None => {
+                error!("Xatu FFI: Network info not available");
+                return ObserverResult::Error("Network info not available".to_string());
+            }
+        };
+
+        let epoch = slot_u64 / network_info.slots_per_epoch;
+
+        let event = EventData::Attestation {
+            peer_id: peer_id.to_string(),
+            slot: slot_u64,
+            epoch,
+            attestation_data_root: format!("0x{}", hex::encode(beacon_block_root.0)),
+            subnet_id: u64::from(subnet_id),
+            timestamp_ms: timestamp_millis as i64,
+            message_id: hex::encode(&message_id.0),
+            should_process,
+            topic,
+            message_size: message_size as u32,
+            // Additional attestation data fields
+            source_epoch: data.source.epoch.as_u64(),
+            source_root: format!("0x{}", hex::encode(data.source.root.0)),
+            target_epoch: data.target.epoch.as_u64(),
+            target_root: format!("0x{}", hex::encode(data.target.root.0)),
+            committee_index,
+            // Aggregation and signature fields
+            // For single attestations, we don't have aggregation bits, so we'll use an empty string
+            aggregation_bits: String::from("0x"),
+            signature,
+            // Validator specific fields
+            attester_index,
+        };
+
+        debug!(
+            "Xatu FFI: Processing attestation event - slot: {}, subnet: {}, peer: {}",
+            slot, *subnet_id, peer_id
+        );
+
+        if let Some(sender) = &self.event_sender {
+            if let Err(e) = sender.try_send(event) {
+                error!("Failed to queue attestation event: {:?}", e);
+            } else {
+                debug!(
+                    "Queued attestation event for slot {} subnet {}",
+                    slot, *subnet_id
+                );
+            }
+        }
+
+        ObserverResult::Ok
+    }
+
+    fn execution_payload_bid_event(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        message: BidFields,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        let slot = message.slot;
+
+        debug!(
+            "Xatu FFI: Received gossip execution payload bid - slot: {}, builder: {}, value: {}, message_id: {:?}",
+            slot, message.builder_index, message.value, message_id
+        );
+
+        if !self.initialized.load(Ordering::Relaxed) {
+            warn!("Xatu FFI: Not initialized yet, skipping execution payload bid");
+            return ObserverResult::Ok;
+        }
+
+        let slot_u64 = slot.as_u64();
+
+        let network_info = match self.network_info.as_ref() {
+            Some(info) => info,
+            None => {
+                error!("Xatu FFI: Network info not available");
+                return ObserverResult::Error("Network info not available".to_string());
+            }
+        };
+
+        let epoch = slot_u64 / network_info.slots_per_epoch;
+
+        let event = EventData::ExecutionPayloadBid {
+            peer_id: peer_id.to_string(),
+            slot: slot_u64,
+            epoch,
+            builder_index: message.builder_index,
+            block_hash: format!("0x{}", hex::encode(message.block_hash.0.as_slice())),
+            parent_block_hash: format!("0x{}", hex::encode(message.parent_block_hash.0.as_slice())),
+            value: message.value,
+            execution_payment: message.execution_payment,
+            fee_recipient: format!("0x{}", hex::encode(message.fee_recipient.as_slice())),
+            gas_limit: message.gas_limit,
+            blob_kzg_commitment_count: message.blob_kzg_commitment_count as u32,
+            timestamp_ms: timestamp_millis as i64,
+            message_id: hex::encode(&message_id.0),
+            topic,
+            message_size: message_size as u32,
+        };
+
+        if let Some(sender) = &self.event_sender {
+            if let Err(e) = sender.try_send(event) {
+                error!("Failed to queue execution payload bid event: {:?}", e);
+            } else {
+                debug!("Queued execution payload bid event for slot {}", slot);
+            }
+        }
+
+        ObserverResult::Ok
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn payload_attestation_message_event(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        data: &types::PayloadAttestationData,
+        validator_index: u64,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        let slot = data.slot;
+
+        debug!(
+            "Xatu FFI: Received gossip payload attestation message - slot: {}, validator: {}, present: {}, message_id: {:?}",
+            slot, validator_index, data.payload_present, message_id
+        );
+
+        if !self.initialized.load(Ordering::Relaxed) {
+            warn!("Xatu FFI: Not initialized yet, skipping payload attestation message");
+            return ObserverResult::Ok;
+        }
+
+        let slot_u64 = slot.as_u64();
+
+        let network_info = match self.network_info.as_ref() {
+            Some(info) => info,
+            None => {
+                error!("Xatu FFI: Network info not available");
+                return ObserverResult::Error("Network info not available".to_string());
+            }
+        };
+
+        let epoch = slot_u64 / network_info.slots_per_epoch;
+
+        let event = EventData::PayloadAttestationMessage {
+            peer_id: peer_id.to_string(),
+            slot: slot_u64,
+            epoch,
+            validator_index,
+            beacon_block_root: format!("0x{}", hex::encode(data.beacon_block_root.0)),
+            payload_present: data.payload_present,
+            blob_data_available: data.blob_data_available,
+            timestamp_ms: timestamp_millis as i64,
+            message_id: hex::encode(&message_id.0),
+            topic,
+            message_size: message_size as u32,
+        };
+
+        if let Some(sender) = &self.event_sender {
+            if let Err(e) = sender.try_send(event) {
+                error!("Failed to queue payload attestation message event: {:?}", e);
+            } else {
+                debug!("Queued payload attestation message event for slot {}", slot);
+            }
+        }
+
+        ObserverResult::Ok
+    }
+
+    fn proposer_preferences_event(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        message: &types::ProposerPreferences,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) -> ObserverResult {
+        let slot = message.proposal_slot;
+
+        debug!(
+            "Xatu FFI: Received gossip proposer preferences - proposal_slot: {}, validator: {}, message_id: {:?}",
+            slot, message.validator_index, message_id
+        );
+
+        if !self.initialized.load(Ordering::Relaxed) {
+            warn!("Xatu FFI: Not initialized yet, skipping proposer preferences");
+            return ObserverResult::Ok;
+        }
+
+        let slot_u64 = slot.as_u64();
+
+        let network_info = match self.network_info.as_ref() {
+            Some(info) => info,
+            None => {
+                error!("Xatu FFI: Network info not available");
+                return ObserverResult::Error("Network info not available".to_string());
+            }
+        };
+
+        let epoch = slot_u64 / network_info.slots_per_epoch;
+
+        let event = EventData::ProposerPreferences {
+            peer_id: peer_id.to_string(),
+            slot: slot_u64,
+            epoch,
+            validator_index: message.validator_index,
+            fee_recipient: format!("0x{}", hex::encode(message.fee_recipient.as_slice())),
+            target_gas_limit: message.target_gas_limit,
+            timestamp_ms: timestamp_millis as i64,
+            message_id: hex::encode(&message_id.0),
+            topic,
+            message_size: message_size as u32,
+        };
+
+        if let Some(sender) = &self.event_sender {
+            if let Err(e) = sender.try_send(event) {
+                error!("Failed to queue proposer preferences event: {:?}", e);
+            } else {
+                debug!(
+                    "Queued proposer preferences event for proposal slot {}",
+                    slot
+                );
+            }
+        }
+
+        ObserverResult::Ok
+    }
+}
+
 impl crate::observer_trait::XatuObserverTrait for XatuObserver {
     fn on_gossip_block<E: EthSpec>(
         &self,
@@ -371,75 +646,19 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
             attestation.attester_index,
             signature_hex(&attestation.signature.serialize()),
         );
-        let beacon_block_root = data.beacon_block_root;
-        debug!(
-            "Xatu FFI: Received gossip attestation - subnet: {}, beacon_block_root: 0x{}, message_id: {:?}",
-            *subnet_id,
-            hex::encode(&beacon_block_root.0[..8]),
-            message_id
-        );
-
-        if !self.initialized.load(Ordering::Relaxed) {
-            warn!("Xatu FFI: Not initialized yet, skipping attestation");
-            return ObserverResult::Ok;
-        }
-
-        let slot = data.slot;
-        let slot_u64 = slot.as_u64();
-
-        // Get network info for epoch calculation
-        let network_info = match self.network_info.as_ref() {
-            Some(info) => info,
-            None => {
-                error!("Xatu FFI: Network info not available");
-                return ObserverResult::Error("Network info not available".to_string());
-            }
-        };
-
-        let epoch = slot_u64 / network_info.slots_per_epoch;
-
-        let event = EventData::Attestation {
-            peer_id: peer_id.to_string(),
-            slot: slot_u64,
-            epoch,
-            attestation_data_root: format!("0x{}", hex::encode(beacon_block_root.0)),
-            subnet_id: u64::from(subnet_id),
-            timestamp_ms: timestamp_millis as i64,
-            message_id: hex::encode(&message_id.0),
-            should_process,
-            topic,
-            message_size: message_size as u32,
-            // Additional attestation data fields
-            source_epoch: data.source.epoch.as_u64(),
-            source_root: format!("0x{}", hex::encode(data.source.root.0)),
-            target_epoch: data.target.epoch.as_u64(),
-            target_root: format!("0x{}", hex::encode(data.target.root.0)),
+        self.attestation_event(
+            message_id,
+            peer_id,
+            data,
             committee_index,
-            // Aggregation and signature fields
-            // For single attestations, we don't have aggregation bits, so we'll use an empty string
-            aggregation_bits: String::from("0x"),
-            signature,
-            // Validator specific fields
             attester_index,
-        };
-
-        debug!(
-            "Xatu FFI: Processing attestation event - slot: {}, subnet: {}, peer: {}",
-            slot, *subnet_id, peer_id
-        );
-
-        if let Some(sender) = &self.event_sender {
-            if let Err(e) = sender.try_send(event) {
-                error!("Failed to queue attestation event: {:?}", e);
-            } else {
-                debug!(
-                    "Queued attestation event for slot {} subnet {}",
-                    slot, *subnet_id
-                );
-            }
-        }
-
-        ObserverResult::Ok
+            signature,
+            subnet_id,
+            should_process,
+            timestamp_millis,
+            topic,
+            message_size,
+        )
     }
 
     fn on_gossip_aggregate_and_proof<E: EthSpec>(
@@ -812,57 +1031,14 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         message_size: usize,
     ) -> ObserverResult {
         let message = BidFields::from_bid(&bid);
-        let slot = message.slot;
-
-        debug!(
-            "Xatu FFI: Received gossip execution payload bid - slot: {}, builder: {}, value: {}, message_id: {:?}",
-            slot, message.builder_index, message.value, message_id
-        );
-
-        if !self.initialized.load(Ordering::Relaxed) {
-            warn!("Xatu FFI: Not initialized yet, skipping execution payload bid");
-            return ObserverResult::Ok;
-        }
-
-        let slot_u64 = slot.as_u64();
-
-        let network_info = match self.network_info.as_ref() {
-            Some(info) => info,
-            None => {
-                error!("Xatu FFI: Network info not available");
-                return ObserverResult::Error("Network info not available".to_string());
-            }
-        };
-
-        let epoch = slot_u64 / network_info.slots_per_epoch;
-
-        let event = EventData::ExecutionPayloadBid {
-            peer_id: peer_id.to_string(),
-            slot: slot_u64,
-            epoch,
-            builder_index: message.builder_index,
-            block_hash: format!("0x{}", hex::encode(message.block_hash.0.as_slice())),
-            parent_block_hash: format!("0x{}", hex::encode(message.parent_block_hash.0.as_slice())),
-            value: message.value,
-            execution_payment: message.execution_payment,
-            fee_recipient: format!("0x{}", hex::encode(message.fee_recipient.as_slice())),
-            gas_limit: message.gas_limit,
-            blob_kzg_commitment_count: message.blob_kzg_commitment_count as u32,
-            timestamp_ms: timestamp_millis as i64,
-            message_id: hex::encode(&message_id.0),
+        self.execution_payload_bid_event(
+            message_id,
+            peer_id,
+            message,
+            timestamp_millis,
             topic,
-            message_size: message_size as u32,
-        };
-
-        if let Some(sender) = &self.event_sender {
-            if let Err(e) = sender.try_send(event) {
-                error!("Failed to queue execution payload bid event: {:?}", e);
-            } else {
-                debug!("Queued execution payload bid event for slot {}", slot);
-            }
-        }
-
-        ObserverResult::Ok
+            message_size,
+        )
     }
 
     fn on_gossip_payload_attestation_message<E: EthSpec>(
@@ -879,53 +1055,15 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         let (data, validator_index) = (message.data(), *message.validator_index());
         #[cfg(not(xatu_pq))]
         let (data, validator_index) = (&message.data, message.validator_index);
-        let slot = data.slot;
-
-        debug!(
-            "Xatu FFI: Received gossip payload attestation message - slot: {}, validator: {}, present: {}, message_id: {:?}",
-            slot, validator_index, data.payload_present, message_id
-        );
-
-        if !self.initialized.load(Ordering::Relaxed) {
-            warn!("Xatu FFI: Not initialized yet, skipping payload attestation message");
-            return ObserverResult::Ok;
-        }
-
-        let slot_u64 = slot.as_u64();
-
-        let network_info = match self.network_info.as_ref() {
-            Some(info) => info,
-            None => {
-                error!("Xatu FFI: Network info not available");
-                return ObserverResult::Error("Network info not available".to_string());
-            }
-        };
-
-        let epoch = slot_u64 / network_info.slots_per_epoch;
-
-        let event = EventData::PayloadAttestationMessage {
-            peer_id: peer_id.to_string(),
-            slot: slot_u64,
-            epoch,
+        self.payload_attestation_message_event(
+            message_id,
+            peer_id,
+            data,
             validator_index,
-            beacon_block_root: format!("0x{}", hex::encode(data.beacon_block_root.0)),
-            payload_present: data.payload_present,
-            blob_data_available: data.blob_data_available,
-            timestamp_ms: timestamp_millis as i64,
-            message_id: hex::encode(&message_id.0),
+            timestamp_millis,
             topic,
-            message_size: message_size as u32,
-        };
-
-        if let Some(sender) = &self.event_sender {
-            if let Err(e) = sender.try_send(event) {
-                error!("Failed to queue payload attestation message event: {:?}", e);
-            } else {
-                debug!("Queued payload attestation message event for slot {}", slot);
-            }
-        }
-
-        ObserverResult::Ok
+            message_size,
+        )
     }
 
     fn on_gossip_proposer_preferences<E: EthSpec>(
@@ -942,55 +1080,14 @@ impl crate::observer_trait::XatuObserverTrait for XatuObserver {
         let message = preferences.message();
         #[cfg(not(xatu_pq))]
         let message = &preferences.message;
-        let slot = message.proposal_slot;
-
-        debug!(
-            "Xatu FFI: Received gossip proposer preferences - proposal_slot: {}, validator: {}, message_id: {:?}",
-            slot, message.validator_index, message_id
-        );
-
-        if !self.initialized.load(Ordering::Relaxed) {
-            warn!("Xatu FFI: Not initialized yet, skipping proposer preferences");
-            return ObserverResult::Ok;
-        }
-
-        let slot_u64 = slot.as_u64();
-
-        let network_info = match self.network_info.as_ref() {
-            Some(info) => info,
-            None => {
-                error!("Xatu FFI: Network info not available");
-                return ObserverResult::Error("Network info not available".to_string());
-            }
-        };
-
-        let epoch = slot_u64 / network_info.slots_per_epoch;
-
-        let event = EventData::ProposerPreferences {
-            peer_id: peer_id.to_string(),
-            slot: slot_u64,
-            epoch,
-            validator_index: message.validator_index,
-            fee_recipient: format!("0x{}", hex::encode(message.fee_recipient.as_slice())),
-            target_gas_limit: message.target_gas_limit,
-            timestamp_ms: timestamp_millis as i64,
-            message_id: hex::encode(&message_id.0),
+        self.proposer_preferences_event(
+            message_id,
+            peer_id,
+            message,
+            timestamp_millis,
             topic,
-            message_size: message_size as u32,
-        };
-
-        if let Some(sender) = &self.event_sender {
-            if let Err(e) = sender.try_send(event) {
-                error!("Failed to queue proposer preferences event: {:?}", e);
-            } else {
-                debug!(
-                    "Queued proposer preferences event for proposal slot {}",
-                    slot
-                );
-            }
-        }
-
-        ObserverResult::Ok
+            message_size,
+        )
     }
 }
 
@@ -1202,6 +1299,97 @@ impl<E: EthSpec> crate::Xatu<E> for XatuObserver {
             message_size,
         );
     }
+
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_attestation_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        attestation: Arc<SingleAttestationIzar>,
+        subnet_id: SubnetId,
+        should_process: bool,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) {
+        let _ = self.attestation_event(
+            message_id,
+            peer_id,
+            &attestation.data,
+            attestation.committee_index,
+            attestation.attester_index,
+            signature_hex(attestation.signature.as_bytes()),
+            subnet_id,
+            should_process,
+            timestamp_millis,
+            topic,
+            message_size,
+        );
+    }
+
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_execution_payload_bid_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        _client: Option<String>,
+        bid: Arc<SignedExecutionPayloadBidIzar<E>>,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) {
+        let _ = self.execution_payload_bid_event(
+            message_id,
+            peer_id,
+            BidFields::from_message(&bid.message),
+            timestamp_millis,
+            topic,
+            message_size,
+        );
+    }
+
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_payload_attestation_message_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        _client: Option<String>,
+        message: Arc<PayloadAttestationMessageIzar>,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) {
+        let _ = self.payload_attestation_message_event(
+            message_id,
+            peer_id,
+            &message.data,
+            message.validator_index,
+            timestamp_millis,
+            topic,
+            message_size,
+        );
+    }
+
+    #[cfg(xatu_izar_gossip_types)]
+    fn on_gossip_proposer_preferences_izar(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        _client: Option<String>,
+        preferences: Arc<SignedProposerPreferencesIzar>,
+        timestamp_millis: u64,
+        topic: String,
+        message_size: usize,
+    ) {
+        let _ = self.proposer_preferences_event(
+            message_id,
+            peer_id,
+            &preferences.message,
+            timestamp_millis,
+            topic,
+            message_size,
+        );
+    }
 }
 
 impl Drop for XatuObserver {
@@ -1277,7 +1465,11 @@ impl BidFields {
 
     #[cfg(not(xatu_bid_superstruct))]
     fn from_bid<E: EthSpec>(bid: &SignedExecutionPayloadBid<E>) -> Self {
-        let message = &bid.message;
+        Self::from_message(&bid.message)
+    }
+
+    #[cfg(not(xatu_bid_superstruct))]
+    fn from_message<E: EthSpec>(message: &types::ExecutionPayloadBid<E>) -> Self {
         Self {
             slot: message.slot,
             builder_index: message.builder_index,
