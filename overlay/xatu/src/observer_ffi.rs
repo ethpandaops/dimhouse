@@ -99,6 +99,7 @@ impl XatuObserver {
                 version: client_version.to_string(),
             },
             ntp_server: full_config.ntp_server.clone(),
+            attestation_signatures: full_config.attestation_signatures,
         };
 
         // Create combined config with runtime info

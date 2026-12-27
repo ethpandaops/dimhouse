@@ -6,6 +6,10 @@ name: "dimhouse-node"
 # Optional NTP server for time synchronization
 # ntpServer: "pool.ntp.org"
 
+# Send each attestation's signature with it. Needs a xatu-sidecar release that reads the setting, and adds about
+# 200 bytes to every attestation event, so turn it on for one node a network.
+# attestationSignatures: true
+
 # Optional ethereum configuration
 ethereum:
   # Override the network name if needed (e.g., "mainnet", "sepolia", "holesky")
