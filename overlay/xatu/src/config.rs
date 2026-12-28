@@ -21,6 +21,8 @@ pub struct XatuConfig {
     pub outputs: Option<Vec<XatuOutput>>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "ntpServer")]
     pub ntp_server: Option<String>,
+    #[serde(default, rename = "attestationSignatures")]
+    pub attestation_signatures: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ethereum: Option<EthereumConfig>,
 }
@@ -58,6 +60,8 @@ pub struct FullConfig {
     pub outputs: Vec<XatuOutput>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "ntpServer")]
     pub ntp_server: Option<String>,
+    #[serde(default, rename = "attestationSignatures")]
+    pub attestation_signatures: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ethereum: Option<EthereumConfig>,
 }
@@ -115,6 +119,8 @@ pub struct XatuProcessorConfig {
     pub client: ClientInfo,
     #[serde(rename = "ntpServer", skip_serializing_if = "Option::is_none")]
     pub ntp_server: Option<String>,
+    #[serde(rename = "attestationSignatures")]
+    pub attestation_signatures: bool,
 }
 
 /// Combined configuration to pass to FFI
@@ -133,6 +139,7 @@ impl XatuConfig {
             name: None,
             outputs: None,
             ntp_server: None,
+            attestation_signatures: false,
             ethereum: None,
         }
     }
@@ -161,6 +168,7 @@ impl XatuConfig {
             node,
             outputs: self.outputs.clone().unwrap_or_default(),
             ntp_server: self.ntp_server.clone(),
+            attestation_signatures: self.attestation_signatures,
             ethereum: self.ethereum.clone(),
         }
     }
