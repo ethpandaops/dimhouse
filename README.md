@@ -315,7 +315,7 @@ Non-`unstable` builds are tagged `<ref>-<sha7>` and `<ref>-<sha7>-backfill` and 
 
 ## Requirements
 
-- Rust/Cargo 1.91+ (lighthouse MSRV from release-v8.3.0 onwards)
+- Rust/Cargo 1.95+ (lighthouse MSRV on unstable)
 - Git
 - Bash
 - cmake (required for building native dependencies)
