@@ -1464,7 +1464,12 @@ impl BidFields {
         }
     }
 
-    #[cfg(not(xatu_bid_superstruct))]
+    #[cfg(xatu_signed_bid_superstruct)]
+    fn from_bid<E: EthSpec>(bid: &SignedExecutionPayloadBid<E>) -> Self {
+        Self::from_message(bid.message())
+    }
+
+    #[cfg(not(any(xatu_bid_superstruct, xatu_signed_bid_superstruct)))]
     fn from_bid<E: EthSpec>(bid: &SignedExecutionPayloadBid<E>) -> Self {
         Self::from_message(&bid.message)
     }
