@@ -11,12 +11,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     let lib_dir = Path::new(&manifest_dir).join("src");
 
-    // Newer lighthouse makes SignedExecutionPayloadBid a fork superstruct read via `message()`.
+    // Some lighthouse branches make the signed bid a fork superstruct, and some of those its message too.
+    println!("cargo:rustc-check-cfg=cfg(xatu_signed_bid_superstruct)");
     println!("cargo:rustc-check-cfg=cfg(xatu_bid_superstruct)");
-    let bid_src = Path::new(&manifest_dir)
-        .join("../consensus/types/src/execution/signed_execution_payload_bid.rs");
-    if fs::read_to_string(&bid_src).is_ok_and(|src| src.contains("ExecutionPayloadBidRef")) {
-        println!("cargo:rustc-cfg=xatu_bid_superstruct");
+    let execution_types = Path::new(&manifest_dir).join("../consensus/types/src/execution");
+    let is_superstruct = |file: &str| {
+        fs::read_to_string(execution_types.join(file)).is_ok_and(|src| src.contains("#[superstruct("))
+    };
+    if is_superstruct("signed_execution_payload_bid.rs") {
+        if is_superstruct("execution_payload_bid.rs") {
+            println!("cargo:rustc-cfg=xatu_bid_superstruct");
+        } else {
+            println!("cargo:rustc-cfg=xatu_signed_bid_superstruct");
+        }
     }
 
     // Heze lighthouse makes ExecutionPayloadEnvelope a fork superstruct read through getters.
